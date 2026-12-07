@@ -56,7 +56,7 @@ ARG PREFETCH_MODELS=0
 ARG MODEL_MIRROR=modelscope
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    OCR_MODEL_DIR=/models \
+    OCR_MODEL_DIR=/data/models \
     HF_HUB_OFFLINE=1 \
     DOCLING_VENV=/opt/venv/docling \
     MINERU_VENV=/opt/venv/mineru \
@@ -83,15 +83,15 @@ COPY NOTICE LICENSE /app/
 RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh \
     && groupadd -g 1000 app \
     && useradd -u 1000 -g 1000 -m -s /usr/sbin/nologin app \
-    && mkdir -p /data/in /data/out /models /app/logs /app/run \
+    && mkdir -p /data/logs /data/models /app/run \
     && sed -i \
-        -e 's|/var/log/supervisor|/app/logs|g' \
+        -e 's|/var/log/supervisor|/data/logs|g' \
         -e 's|/var/run/|/app/run/|g' \
         /etc/supervisor/supervisord.conf \
-    && chown -R app:app /data /models /app
+    && chown -R app:app /data /app
 USER 1000
 EXPOSE 8080
-VOLUME ["/data/in", "/data/out", "/models"]
+VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=3)"
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

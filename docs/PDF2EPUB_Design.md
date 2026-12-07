@@ -304,7 +304,7 @@ python -m ocr_to_epub serve --host 127.0.0.1 --port 8080 --data-dir ./data
 | `--log-level` | `INFO` | 日志级别 |
 | `--host` | `127.0.0.1` | 仅 `serve`，WebUI 监听地址 |
 | `--port` | `8080` | 仅 `serve`，WebUI 端口 |
-| `--data-dir` | `./data` | 仅 `serve`，任务与产物根目录；容器内默认 `/data/out` |
+| `--data-dir` | `./data` | 仅 `serve`，任务、产物、日志与模型的根目录；容器内默认 `/data` |
 | `--queue-size` | 3 | 仅 `serve`，待处理任务上限，超出返回 409 |
 
 `tools run` 参数：
@@ -780,11 +780,11 @@ succeeded / partial / failed / canceled ──删除──> 删除产物
 - 前端在构建阶段用 Node 20 构建 `web/`，`dist/` 拷进镜像由 FastAPI 托管；运行时不依赖 Node。
 - Docling 与 MinerU 分别装在独立 venv（`/opt/venv/docling`、`/opt/venv/mineru`），worker 按引擎选解释器，避免 torch、transformers 版本互相顶掉；构建末段各自跑一次 import smoke test。
 - 模型在构建期预下载到 `/opt/models`，默认离线运行；开启自动下载时把 `HF_HUB_OFFLINE=0`，并按所选镜像设置 `HF_ENDPOINT`、`MINERU_MODEL_SOURCE` 或 Docling 的本地模型路径，推理阶段仍只读本地文件。
-- 模型目录挂载到 `/models`，需要可写才能自动下载；只读挂载时只能使用预置模型。
-- 卷：`/data/in` 只读输入，`/data/out` 输出，`/models` 模型。
+- 容器内以 `/data` 为唯一数据根目录：日志在 `/data/logs`，模型在 `/data/models`；需要可写才能自动下载模型，只读挂载时只能使用预置模型。
+- 卷：`/data` 统一承载任务、产物、日志和模型。
 - 运行用户默认 uid 1000，可用 `--user` 覆盖，避免 NAS 上写出的文件属主不对。
 - 镜像标签：`org.opencontainers.image.vendor=PoxenStudio`、`org.opencontainers.image.title=MyBooks PDF2EPUB`、`org.opencontainers.image.url=https://mybooks.top`。
-- 镜像默认命令是 `supervisord -c /etc/supervisord.conf -n`，由 supervisord 保活 `python -m ocr_to_epub serve --host 0.0.0.0 --port 8080 --data-dir /data/out`；`conf/supervisor/ocr_to_epub.conf` COPY 到 `/etc/supervisor/conf.d/`。暴露 8080；`HEALTHCHECK` 请求 `GET /api/health`。
+- 镜像默认命令是 `supervisord -c /etc/supervisord.conf -n`，由 supervisord 保活 `python -m ocr_to_epub serve --host 0.0.0.0 --port 8080 --data-dir /data`；`conf/supervisor/ocr_to_epub.conf` COPY 到 `/etc/supervisor/conf.d/`。暴露 8080；`HEALTHCHECK` 请求 `GET /api/health`。
 
 ### 组件矩阵
 
@@ -829,13 +829,13 @@ succeeded / partial / failed / canceled ──删除──> 删除产物
 **实现约束**
 
 - 镜像内置 `manifest.json`：逻辑模型 ID、所属引擎、体积、文件列表与大小、各镜像对应的仓库 ID 或相对路径。下载完成后按 manifest 校验，通过才原子改名到正式目录。
-- 预置模型在 `/opt/models`，运行时优先用 `/models`；启动时把 `/opt/models` 里缺少的模型软链到 `/models`，新下载的模型写入 `/models`。
+- 预置模型在 `/opt/models`，运行时优先用 `/data/models`；启动时把 `/opt/models` 里缺少的模型软链到 `/data/models`，新下载的模型写入 `/data/models`。
 - 下载先写 `models/.download/<id>/`，支持断点续传；失败清理临时目录，不动已有模型。
 - 同一时间只允许一个模型下载任务，下载与转换互斥：下载中不启动转换，转换中不启动下载；队列仍可接收任务。
 - 下载前检查磁盘空间，至少预留模型体积的 1.2 倍；空间不足返回 507。
 - 只走 HTTPS，带连接超时、读取超时和指数退避重试；代理沿用 `HTTP_PROXY` / `HTTPS_PROXY`。
 - manifest 记录模型来源与许可，系统状态页展示；镜像内 `NOTICE` 同步更新。
-- 完全离线环境：`OCR_AUTO_DOWNLOAD=0`、`HF_HUB_OFFLINE=1`，只用挂载的 `/models`。
+- 完全离线环境：`OCR_AUTO_DOWNLOAD=0`、`HF_HUB_OFFLINE=1`，只用挂载的 `/data/models`。
 
 **已知限制**：ModelScope 不一定覆盖 Docling 和 MinerU 的全部模型，`auto` 会继续尝试 hf-mirror 和官方源；三个源都不可达时只能使用预置模型。
 
@@ -883,9 +883,7 @@ WebUI 启动方式：
 ```bash
 docker run -d --name pdf2epub \
   -p 8080:8080 \
-  -v /volume1/books:/data/in:ro \
-  -v /volume1/epub:/data/out \
-  -v /volume1/models:/models \
+  -v /volume1/pdf2epub:/data \
   poxenstudio/pdf2epub:latest
 ```
 
