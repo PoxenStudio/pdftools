@@ -1,0 +1,220 @@
+export type JobStatus = 'queued' | 'running' | 'canceling' | 'succeeded' | 'partial' | 'failed' | 'canceled'
+
+export type EngineName = 'auto' | 'docling' | 'mineru' | 'openai' | 'deepseek-ocr'
+
+export type ChapterSplit = 'auto' | 'heading' | 'regex' | 'fixed'
+
+export type HeaderFooterMode = 'auto' | 'strip' | 'keep'
+
+export type MirrorName = 'auto' | 'modelscope' | 'hf-mirror' | 'huggingface' | 'custom'
+
+export type LangName = 'zh' | 'en'
+
+export interface UploadFileInfo {
+  name: string
+  size: number
+  pages: number
+  encrypted: boolean
+}
+
+export interface UploadSession {
+  schema_version: number
+  id: string
+  status: 'uploaded' | 'consumed' | 'expired'
+  created_at: string
+  expires_at: string
+  files: UploadFileInfo[]
+}
+
+export interface JobOptions {
+  dpi: number
+  lang: LangName
+  toc_depth: number
+  allow_remote: boolean
+  chapter_split: ChapterSplit
+  fixed_chapter_pages: number
+  page_header_footer: HeaderFooterMode
+  max_pages: number
+  no_images: boolean
+  no_tables: boolean
+}
+
+export interface JobOptionsInput extends JobOptions {
+  engine: EngineName
+}
+
+export interface JobMetadata {
+  title: string
+  author: string
+  publisher: string
+  date: string
+  description: string
+}
+
+export interface JobStats {
+  chars: number
+  tables: number
+  images: number
+  failed: number
+}
+
+export interface JobProgress {
+  total: number
+  done: number
+  percent: number
+}
+
+export interface JobResult {
+  epub: string | null
+  report: string | null
+}
+
+export interface Job {
+  schema_version: number
+  id: string
+  file_name: string
+  file_size: number
+  status: JobStatus
+  engine: EngineName
+  options: JobOptions
+  metadata: JobMetadata
+  progress: JobProgress
+  stats: JobStats
+  failed_pages: number[]
+  warnings: string[]
+  error: string | null
+  created_at: string
+  started_at: string | null
+  finished_at: string | null
+  result: JobResult
+}
+
+export interface JobListResponse {
+  items: Job[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export interface PagePreview {
+  page: number
+  status: string
+  engine: string
+  html: string
+  image_url: string
+}
+
+export interface HardwareInfo {
+  machine: string
+  system: string
+  cpu_count: number
+  memory_total: number
+  memory_available: number
+  gpu: boolean
+}
+
+export interface DiskUsage {
+  total: number
+  used: number
+  free: number
+}
+
+export interface ModelDirStatus {
+  path: string
+  exists: boolean
+  writable: boolean
+}
+
+export interface QueueSummary {
+  pending: number
+  running: string | null
+  limit: number
+  total: number
+}
+
+export interface RemoteStatus {
+  openai_configured: boolean
+  deepseek_ocr_configured: boolean
+}
+
+export interface Capabilities {
+  version: string
+  platform: HardwareInfo
+  engines: Record<string, boolean>
+  model_dir: ModelDirStatus
+  data_dir: {
+    path: string
+    disk: DiskUsage
+    low_space: boolean
+  }
+  queue: QueueSummary
+  remote: RemoteStatus
+}
+
+export interface OpenAISettings {
+  base_url: string
+  model: string
+  api_key_configured: boolean
+  concurrency: number
+  timeout_sec: number
+}
+
+export interface DeepSeekSettings {
+  base_url: string
+  api_key_configured: boolean
+  purpose: 'text_recognition' | 'rich_layout_recognition'
+}
+
+export interface Settings {
+  schema_version: number
+  default_engine: EngineName
+  allow_remote: boolean
+  openai: OpenAISettings
+  deepseek_ocr: DeepSeekSettings
+  mirror: MirrorName
+  mirror_url: string
+  auto_download: boolean
+}
+
+export interface OpenAIUpdate {
+  base_url?: string
+  model?: string
+  api_key?: string
+  clear_api_key?: boolean
+  concurrency?: number
+  timeout_sec?: number
+}
+
+export interface DeepSeekUpdate {
+  base_url?: string
+  api_key?: string
+  clear_api_key?: boolean
+  purpose?: 'text_recognition' | 'rich_layout_recognition'
+}
+
+export interface SettingsUpdate {
+  default_engine?: EngineName
+  allow_remote?: boolean
+  openai?: OpenAIUpdate
+  deepseek_ocr?: DeepSeekUpdate
+  mirror?: MirrorName
+  mirror_url?: string
+  auto_download?: boolean
+}
+
+export interface ModelsResponse {
+  items: Array<Record<string, unknown>>
+  mirrors: MirrorName[]
+  mirror: MirrorName
+  auto_download: boolean
+  available: boolean
+  message?: string
+}
+
+export interface RemoteTestResponse {
+  ok: boolean
+  provider: string
+  elapsed_ms: number
+}
+
+export type ReportData = Record<string, unknown>
