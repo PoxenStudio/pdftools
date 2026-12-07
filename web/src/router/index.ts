@@ -40,6 +40,12 @@ const router = createRouter({
       meta: { title: 'PDF 工具' },
     },
     {
+      path: '/tools/tasks/:id',
+      name: 'tool-task-detail',
+      component: () => import('@/views/ToolTaskDetailView.vue'),
+      meta: { title: '工具任务' },
+    },
+    {
       path: '/system',
       name: 'system',
       component: () => import('@/views/SystemView.vue'),

@@ -8,7 +8,7 @@ import AppErrorState from '@/components/base/AppErrorState.vue'
 import AppPage from '@/components/base/AppPage.vue'
 import WorkspaceConsole from '@/components/business/WorkspaceConsole.vue'
 import { ApiError, errorMessage } from '@/api/client'
-import type { Job, UploadSession } from '@/api/types'
+import type { Job, ToolTask, UploadSession } from '@/api/types'
 import { deleteUpload, getUpload } from '@/api/uploads'
 import { formatDateTime } from '@/composables/useFormat'
 import { useToastStore } from '@/stores/toast'
@@ -24,6 +24,9 @@ const deleteOpen = ref(false)
 const deleting = ref(false)
 
 const uploadId = computed(() => String(route.params.uploadId ?? ''))
+const initialTool = computed(() =>
+  typeof route.query.tool === 'string' && route.query.tool ? route.query.tool : 'convert-epub',
+)
 const title = computed(() => {
   if (!session.value) {
     return '工作区'
@@ -59,6 +62,10 @@ async function load(): Promise<void> {
 
 function onSubmitted(job: Job): void {
   void router.push(`/jobs/${job.id}`)
+}
+
+function onToolSubmitted(task: ToolTask): void {
+  void router.push(`/tools/tasks/${task.id}`)
 }
 
 async function confirmDelete(): Promise<void> {
@@ -118,7 +125,13 @@ async function confirmDelete(): Promise<void> {
         <v-btn color="primary" rounded="lg" to="/">重新上传</v-btn>
       </AppEmptyState>
 
-      <WorkspaceConsole v-else :session="session" @submitted="onSubmitted" />
+      <WorkspaceConsole
+        v-else
+        :session="session"
+        :initial-tool="initialTool"
+        @submitted="onSubmitted"
+        @submitted-tool="onToolSubmitted"
+      />
 
       <p class="workspace-detail__expiry">
         上传会话保留至 {{ formatDateTime(session.expires_at) }}，过期后临时文件会自动清理。

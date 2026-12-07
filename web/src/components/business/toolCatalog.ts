@@ -32,8 +32,7 @@ export const TOOL_CATALOG: ToolDefinition[] = [
     description: '按顺序合并多个 PDF，保留原书签与页面。',
     category: 'organize',
     icon: 'mdi-set-center',
-    available: false,
-    reason: 'M5',
+    available: true,
   },
   {
     id: 'split',
@@ -41,8 +40,7 @@ export const TOOL_CATALOG: ToolDefinition[] = [
     description: '按页码或区间拆分，输出一个或多个 PDF。',
     category: 'organize',
     icon: 'mdi-content-cut',
-    available: false,
-    reason: 'M5',
+    available: true,
   },
   {
     id: 'rotate',
@@ -50,8 +48,7 @@ export const TOOL_CATALOG: ToolDefinition[] = [
     description: '批量校正页面方向，支持按页或全部旋转。',
     category: 'organize',
     icon: 'mdi-rotate-right',
-    available: false,
-    reason: 'M5',
+    available: true,
   },
   {
     id: 'compress',
@@ -59,8 +56,7 @@ export const TOOL_CATALOG: ToolDefinition[] = [
     description: '降低图像分辨率与体积，尽量保持可读性。',
     category: 'organize',
     icon: 'mdi-archive-arrow-down-outline',
-    available: false,
-    reason: 'M5',
+    available: true,
   },
   {
     id: 'page-numbers',
@@ -68,8 +64,7 @@ export const TOOL_CATALOG: ToolDefinition[] = [
     description: '为页面添加或调整页码标注。',
     category: 'organize',
     icon: 'mdi-numeric',
-    available: false,
-    reason: 'M5',
+    available: true,
   },
   {
     id: 'metadata',
@@ -77,8 +72,7 @@ export const TOOL_CATALOG: ToolDefinition[] = [
     description: '读取或修改标题、作者、主题等 PDF 元数据。',
     category: 'organize',
     icon: 'mdi-tag-outline',
-    available: false,
-    reason: 'M5',
+    available: true,
   },
   {
     id: 'encrypt',
@@ -86,8 +80,7 @@ export const TOOL_CATALOG: ToolDefinition[] = [
     description: '为 PDF 设置打开密码与权限。',
     category: 'secure',
     icon: 'mdi-lock-outline',
-    available: false,
-    reason: 'M5',
+    available: true,
   },
   {
     id: 'decrypt',
@@ -95,8 +88,7 @@ export const TOOL_CATALOG: ToolDefinition[] = [
     description: '移除已知密码的 PDF 保护。',
     category: 'secure',
     icon: 'mdi-lock-open-outline',
-    available: false,
-    reason: 'M5',
+    available: true,
   },
   {
     id: 'watermark-add',
@@ -104,8 +96,7 @@ export const TOOL_CATALOG: ToolDefinition[] = [
     description: '添加文字或图片水印，支持透明度与位置。',
     category: 'watermark',
     icon: 'mdi-watermark',
-    available: false,
-    reason: 'M5',
+    available: true,
   },
   {
     id: 'watermark-remove',
@@ -113,8 +104,7 @@ export const TOOL_CATALOG: ToolDefinition[] = [
     description: '尽力移除扫描件或文本水印，需要先确认授权。',
     category: 'watermark',
     icon: 'mdi-eraser-variant',
-    available: false,
-    reason: 'M5',
+    available: true,
   },
   {
     id: 'extract-text',
@@ -122,8 +112,7 @@ export const TOOL_CATALOG: ToolDefinition[] = [
     description: '抽取文字层或 OCR 结果，输出 UTF-8 文本。',
     category: 'convert',
     icon: 'mdi-text-box-outline',
-    available: false,
-    reason: 'M5',
+    available: true,
   },
   {
     id: 'extract-images',
@@ -131,8 +120,23 @@ export const TOOL_CATALOG: ToolDefinition[] = [
     description: '导出 PDF 内嵌图像，按阅读顺序命名。',
     category: 'convert',
     icon: 'mdi-image-multiple-outline',
-    available: false,
-    reason: 'M5',
+    available: true,
+  },
+  {
+    id: 'pdf-to-images',
+    name: 'PDF 转图片',
+    description: '把页面渲染成 PNG/JPEG 并打包下载。',
+    category: 'convert',
+    icon: 'mdi-image-outline',
+    available: true,
+  },
+  {
+    id: 'info',
+    name: 'PDF 信息',
+    description: '读取页数、加密状态与元数据。',
+    category: 'organize',
+    icon: 'mdi-information-outline',
+    available: true,
   },
 ]
 

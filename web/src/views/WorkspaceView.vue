@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import AppEmptyState from '@/components/base/AppEmptyState.vue'
 import AppErrorState from '@/components/base/AppErrorState.vue'
@@ -16,6 +16,7 @@ import { formatDateTime } from '@/composables/useFormat'
 import { jobStatusMeta } from '@/composables/useJobStatus'
 import { useToastStore } from '@/stores/toast'
 
+const route = useRoute()
 const router = useRouter()
 const toast = useToastStore()
 
@@ -53,7 +54,11 @@ async function onFiles(files: File[]): Promise<void> {
   try {
     const session = await createUpload(files)
     toast.success('上传完成，正在打开工作区')
-    await router.push(`/workspace/${session.id}`)
+    const requested = typeof route.query.tool === 'string' ? route.query.tool : ''
+    await router.push({
+      path: `/workspace/${session.id}`,
+      query: requested ? { tool: requested } : {},
+    })
   } catch (error) {
     uploadError.value = errorMessage(error)
     toast.error(uploadError.value)
@@ -64,6 +69,7 @@ async function onFiles(files: File[]): Promise<void> {
 
 function onQuickTool(tool: ToolDefinition): void {
   if (tool.available) {
+    void router.replace({ path: '/', query: { tool: tool.id } })
     uploadAnchor.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     return
   }

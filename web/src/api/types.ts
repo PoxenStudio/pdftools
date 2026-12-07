@@ -261,3 +261,127 @@ export interface RemoteTestResponse {
 }
 
 export type ReportData = Record<string, unknown>
+
+export type ToolStatus = 'queued' | 'running' | 'canceling' | 'succeeded' | 'failed' | 'canceled'
+
+export type ToolFieldType =
+  | 'page_range'
+  | 'enum'
+  | 'int'
+  | 'float'
+  | 'bool'
+  | 'string'
+  | 'string[]'
+  | 'rect[]'
+  | 'file'
+
+export interface ToolField {
+  name: string
+  type: ToolFieldType
+  label: string
+  required: boolean
+  default?: unknown
+  values?: string[]
+  min?: number
+  max?: number
+  hint?: string
+}
+
+export interface ToolSpec {
+  id: string
+  name: string
+  description: string
+  category: string
+  icon: string
+  engine: string
+  input: { kind: 'pdf' | 'image'; min: number; max: number }
+  output_kind: string
+  fields: ToolField[]
+  note: string
+}
+
+export interface ToolCatalogResponse {
+  items: ToolSpec[]
+  pdfcpu: { available: boolean; binary: string }
+  watermark_keywords: string[]
+  limits: { max_upload_mb: number; queue_size: number; timeout_sec: number }
+}
+
+export interface ToolTaskInputFile {
+  name: string
+  size: number
+  pages: number
+  encrypted: boolean
+}
+
+export interface ToolTaskProgress {
+  done: number
+  total: number
+  percent: number
+}
+
+export interface ToolTaskResult {
+  file: string
+  size: number
+  download_name?: string
+  pages?: number | null
+  images?: number
+  redactions?: number
+  [key: string]: unknown
+}
+
+export interface ToolWatermarkCandidate {
+  id: string
+  type: 'annotation' | 'layer' | 'text'
+  label: string
+  rect?: number[]
+  xref?: number
+  selected: boolean
+}
+
+export interface ToolWatermarkPage {
+  page: number
+  width?: number
+  height?: number
+  preview?: string
+  candidates: ToolWatermarkCandidate[]
+}
+
+export interface ToolWatermarkAnalysis {
+  schema_version: number
+  tool: string
+  page_count: number
+  analyzed_pages: number
+  truncated: boolean
+  keywords: string[]
+  ocgs: Array<{ xref: number; name: string }>
+  pages: ToolWatermarkPage[]
+}
+
+export interface ToolTask {
+  schema_version: number
+  id: string
+  tool: string
+  name: string
+  status: ToolStatus
+  input: { files: ToolTaskInputFile[] }
+  options: Record<string, unknown>
+  has_password: boolean
+  progress: ToolTaskProgress
+  result: ToolTaskResult | null
+  analysis: ToolWatermarkAnalysis | null
+  error: string | null
+  created_at: string
+  started_at: string | null
+  finished_at: string | null
+  timeout_sec: number
+  download_name: string
+  source_upload_id: string | null
+}
+
+export interface ToolTaskListResponse {
+  items: ToolTask[]
+  total: number
+  page: number
+  page_size: number
+}
