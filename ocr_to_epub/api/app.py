@@ -15,6 +15,7 @@ from ocr_to_epub.api.settings import SettingsManager
 from ocr_to_epub.api.store import ApiError, DataStore
 from ocr_to_epub.api.system import create_system_router
 from ocr_to_epub.config import load_runtime_config
+from ocr_to_epub.models.downloader import DownloadManager
 
 LOGGER = logging.getLogger("api")
 JOB_PATH = re.compile(r"^/api/jobs/([^/]+)")
@@ -31,6 +32,12 @@ def create_app(data_dir: Path, queue_size: int | None = None) -> FastAPI:
         max_upload_mb=runtime.max_upload_mb,
         retention_days=runtime.job_retention_days,
     )
+    downloads = DownloadManager(
+        settings,
+        store,
+        is_conversion_running=lambda: manager.summary()["running"] is not None,
+    )
+    manager.downloads = downloads
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -44,6 +51,7 @@ def create_app(data_dir: Path, queue_size: int | None = None) -> FastAPI:
     app.state.manager = manager
     app.state.store = store
     app.state.settings = settings
+    app.state.downloads = downloads
 
     @app.exception_handler(ApiError)
     async def handle_api_error(_: Request, exc: ApiError) -> JSONResponse:
@@ -79,7 +87,7 @@ def create_app(data_dir: Path, queue_size: int | None = None) -> FastAPI:
         return response
 
     app.include_router(create_jobs_router(manager), prefix="/api")
-    app.include_router(create_system_router(store, settings, manager), prefix="/api")
+    app.include_router(create_system_router(store, settings, manager, downloads), prefix="/api")
 
     dist_dir = Path(__file__).resolve().parents[2] / "web" / "dist"
 

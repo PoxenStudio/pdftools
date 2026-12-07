@@ -14,12 +14,18 @@ from ocr_to_epub.api.jobs import JobManager
 from ocr_to_epub.api.settings import MIRRORS, SettingsManager
 from ocr_to_epub.api.store import ApiError, DataStore
 from ocr_to_epub.detect import disk_usage, engine_availability, hardware_info, model_dir_status
+from ocr_to_epub.models.downloader import DownloadManager
 
 LOGGER = logging.getLogger("api.system")
 LOW_SPACE_BYTES = 2 * 1024 * 1024 * 1024
 
 
-def create_system_router(store: DataStore, settings: SettingsManager, manager: JobManager) -> APIRouter:
+def create_system_router(
+    store: DataStore,
+    settings: SettingsManager,
+    manager: JobManager,
+    downloads: DownloadManager,
+) -> APIRouter:
     router = APIRouter()
 
     def model_dir() -> Path:
@@ -49,6 +55,8 @@ def create_system_router(store: DataStore, settings: SettingsManager, manager: J
 
     @router.put("/system/settings")
     async def put_settings(request: Request) -> dict[str, Any]:
+        if downloads.running:
+            raise ApiError(409, "download_busy", "模型下载进行中，暂不能修改设置")
         try:
             payload = await request.json()
         except ValueError as exc:
@@ -61,25 +69,35 @@ def create_system_router(store: DataStore, settings: SettingsManager, manager: J
     @router.get("/system/models")
     async def list_models() -> dict[str, Any]:
         return {
-            "items": [],
+            "items": downloads.list_items(),
             "mirrors": list(MIRRORS),
             "mirror": settings.data.get("mirror", "auto"),
             "auto_download": bool(settings.data.get("auto_download", True)),
-            "available": False,
-            "message": "模型清单与下载将在 M4 提供",
+            "available": True,
+            "download": downloads.latest(),
         }
 
     @router.post("/system/models/download")
-    async def download_models() -> dict[str, Any]:
-        raise ApiError(501, "not_implemented", "模型下载将在 M4 提供")
+    async def download_models(request: Request) -> dict[str, Any]:
+        try:
+            payload = await request.json()
+        except ValueError as exc:
+            raise ApiError(400, "invalid_json", "请求体必须是 JSON") from exc
+        if not isinstance(payload, dict):
+            raise ApiError(400, "invalid_json", "请求体必须是对象")
+        mirror = str(payload.get("mirror") or settings.data.get("mirror", "auto"))
+        mirror_url = str(payload.get("mirror_url") or settings.data.get("mirror_url", ""))
+        record = downloads.start(payload.get("models"), mirror, mirror_url)
+        LOGGER.info("model_download_requested id=%s models=%s", record["id"], record["models"])
+        return record
 
     @router.get("/system/models/download/{download_id}")
     async def download_status(download_id: str) -> dict[str, Any]:
-        raise ApiError(404, "not_found", "下载任务不存在")
+        return downloads.status(download_id)
 
     @router.post("/system/models/download/{download_id}/cancel")
     async def cancel_download(download_id: str) -> dict[str, Any]:
-        raise ApiError(404, "not_found", "下载任务不存在")
+        return downloads.cancel(download_id)
 
     @router.post("/system/remote-test")
     async def remote_test(request: Request) -> dict[str, Any]:

@@ -161,6 +161,7 @@ class JobManager:
         self._current_job: str | None = None
         self._cancel_deadline: float | None = None
         self._idempotency: dict[str, tuple[str, datetime]] = {}
+        self.downloads: Any = None
         self.project_root = Path(__file__).resolve().parents[2]
 
     async def start(self) -> None:
@@ -513,6 +514,8 @@ class JobManager:
                 self._finish(job, "failed", "任务执行器异常")
 
     async def _run_job(self, job: dict[str, Any]) -> None:
+        while self.downloads is not None and self.downloads.running:
+            await asyncio.sleep(0.5)
         job_id = job["id"]
         job_dir = self._job_dir(job)
         events_path = job_dir / "events.jsonl"
