@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from ocr_to_epub.engines import create_engine, select_default_engine
+from ocr_to_epub.engines import build_engine_chain
 from ocr_to_epub.engines.base import Engine, PageArtifact, PageInput
 from ocr_to_epub.epub.builder import EpubResult, build_epub
 from ocr_to_epub.epub.metadata import resolve_metadata
@@ -44,16 +44,6 @@ def _workdir_root(options: ConvertOptions) -> tuple[Path, bool]:
 
 def _preprocess_options() -> PreprocessOptions:
     return PreprocessOptions()
-
-
-def _engine_for(options: ConvertOptions, plans: list[PagePlan], engine: Engine | None) -> Engine | None:
-    if engine is not None:
-        return engine
-    if not any(plan.needs_ocr for plan in plans):
-        return None
-    if options.engine == "auto":
-        return select_default_engine(options.allow_remote)
-    return create_engine(options.engine)
 
 
 def _run_key(options: ConvertOptions, engine_name: str, engine_version: str) -> str:
@@ -113,6 +103,37 @@ def _convert_with_retry(
     raise last_error if last_error else RuntimeError("ocr failed")
 
 
+def _convert_with_fallback(
+    engines: list[Engine],
+    loader: PdfLoader,
+    plan: PagePlan,
+    workdir: Workdir,
+    options: ConvertOptions,
+) -> PageArtifact:
+    last_error: Exception | None = None
+    for index, engine in enumerate(engines):
+        try:
+            artifact = _convert_with_retry(engine, loader, plan, workdir, options)
+        except Exception as exc:
+            last_error = exc
+            if not options.fallback or index == len(engines) - 1:
+                raise
+            LOGGER.warning(
+                "engine_fallback page=%s from=%s to=%s reason=%s",
+                plan.page_number,
+                engine.name,
+                engines[index + 1].name,
+                exc,
+            )
+            continue
+        if index > 0:
+            LOGGER.info(
+                "engine_fallback_used page=%s engine=%s", plan.page_number, engine.name
+            )
+        return artifact
+    raise last_error if last_error else RuntimeError("ocr failed")
+
+
 def convert(options: ConvertOptions, progress: ProgressCallback | None = None) -> ConvertResult:
     started = time.monotonic()
     loader = PdfLoader(options.input_path)
@@ -120,9 +141,13 @@ def convert(options: ConvertOptions, progress: ProgressCallback | None = None) -
         plans = loader.plan(options.max_pages)
         if not plans:
             raise AllPagesFailed("pdf has no pages")
-        engine = _engine_for(options, plans, None)
-        engine_name = engine.name if engine else "text"
-        engine_version = engine.version if engine else "text"
+        engines = (
+            build_engine_chain(options.engine, options.allow_remote, options.fallback)
+            if any(plan.needs_ocr for plan in plans)
+            else []
+        )
+        engine_name = engines[0].name if engines else "text"
+        engine_version = engines[0].version if engines else "text"
         root, temporary = _workdir_root(options)
         workdir = Workdir(root, _run_key(options, engine_name, engine_version)).prepare()
         workdir.write_job(
@@ -151,10 +176,9 @@ def convert(options: ConvertOptions, progress: ProgressCallback | None = None) -
             page_started = time.monotonic()
             try:
                 if plan.needs_ocr:
-                    engine = _engine_for(options, plans, engine)
-                    if engine is None:
+                    if not engines:
                         raise EngineUnavailable("ocr engine is not available")
-                    artifact = _convert_with_retry(engine, loader, plan, workdir, options)
+                    artifact = _convert_with_fallback(engines, loader, plan, workdir, options)
                     markdown = artifact.markdown
                     record = PageRecord(
                         page=plan.page_number,
@@ -217,6 +241,9 @@ def convert(options: ConvertOptions, progress: ProgressCallback | None = None) -
             if progress:
                 progress(index, len(plans), record)
 
+        if report.ok_pages == 0:
+            report.elapsed_sec = time.monotonic() - started
+            raise AllPagesFailed("all pages failed")
         content = workdir.merge_pages([plan.page_number for plan in plans])
         page_texts = [
             workdir.read_page(plan.page_number)
@@ -237,8 +264,6 @@ def convert(options: ConvertOptions, progress: ProgressCallback | None = None) -
             cover=options.cover,
         )
         report.elapsed_sec = time.monotonic() - started
-        if report.ok_pages == 0:
-            raise AllPagesFailed("all pages failed")
         report_path = options.report_path or options.output_path.with_suffix(".report.json")
         report.write(report_path)
         LOGGER.info(

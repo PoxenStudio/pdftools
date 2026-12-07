@@ -1,4 +1,3 @@
-import importlib.util
 import platform
 import shutil
 from pathlib import Path
@@ -8,6 +7,7 @@ import psutil
 
 from ocr_to_epub.api.settings import SettingsManager
 from ocr_to_epub.engines.docling_engine import DoclingEngine
+from ocr_to_epub.engines.mineru_engine import MinerUEngine
 
 
 def _gpu_available() -> bool:
@@ -38,7 +38,7 @@ def hardware_info() -> dict[str, Any]:
 def engine_availability(settings: SettingsManager) -> dict[str, bool]:
     return {
         "docling": DoclingEngine().is_available(),
-        "mineru": importlib.util.find_spec("mineru") is not None,
+        "mineru": MinerUEngine().is_available(),
         "openai": settings.remote_configured("openai"),
         "deepseek-ocr": settings.remote_configured("deepseek-ocr"),
     }

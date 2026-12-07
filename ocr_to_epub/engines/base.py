@@ -1,6 +1,13 @@
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
+
+
+def count_markdown(markdown: str) -> tuple[int, int]:
+    headings = len(re.findall(r"^#{1,6}\s", markdown, flags=re.MULTILINE))
+    tables = len(re.findall(r"<table\b", markdown, flags=re.IGNORECASE))
+    return headings, tables
 
 
 @dataclass(frozen=True)

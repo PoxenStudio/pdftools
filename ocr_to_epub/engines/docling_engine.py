@@ -1,10 +1,9 @@
 import importlib.util
-import re
 import time
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from ocr_to_epub.engines.base import PageArtifact, PageInput
+from ocr_to_epub.engines.base import PageArtifact, PageInput, count_markdown
 from ocr_to_epub.errors import EngineUnavailable
 
 
@@ -13,12 +12,6 @@ def _package_version() -> str:
         return version("docling")
     except PackageNotFoundError:
         return "unknown"
-
-
-def _count_markdown(markdown: str) -> tuple[int, int]:
-    headings = len(re.findall(r"^#{1,6}\s", markdown, flags=re.MULTILINE))
-    tables = len(re.findall(r"<table\b", markdown, flags=re.IGNORECASE))
-    return headings, tables
 
 
 class DoclingEngine:
@@ -76,7 +69,7 @@ class DoclingEngine:
                 f"![](assets/{path.name})" for path in saved
             )
             markdown = f"{markdown.rstrip()}\n\n{references}"
-        headings, tables = _count_markdown(markdown)
+        headings, tables = count_markdown(markdown)
         return PageArtifact(
             markdown=markdown.strip(),
             engine=self.name,

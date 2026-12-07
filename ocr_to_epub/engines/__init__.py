@@ -1,22 +1,45 @@
 from ocr_to_epub.engines.base import Engine
+from ocr_to_epub.engines.deepseek_ocr_engine import DeepSeekOCREngine
 from ocr_to_epub.engines.docling_engine import DoclingEngine
+from ocr_to_epub.engines.mineru_engine import MinerUEngine
+from ocr_to_epub.engines.openai_engine import OpenAIEngine
 from ocr_to_epub.errors import EngineUnavailable
 
 SUPPORTED_ENGINES = ("auto", "docling", "mineru", "openai", "deepseek-ocr")
+REMOTE_ENGINES = frozenset({"openai", "deepseek-ocr"})
 
 
 def create_engine(name: str) -> Engine:
     if name == "docling":
         return DoclingEngine()
-    if name in {"mineru", "openai", "deepseek-ocr"}:
-        raise EngineUnavailable(f"engine is not implemented yet: {name}")
+    if name == "mineru":
+        return MinerUEngine()
+    if name == "openai":
+        return OpenAIEngine()
+    if name == "deepseek-ocr":
+        return DeepSeekOCREngine()
     raise EngineUnavailable(f"unknown engine: {name}")
 
 
 def select_default_engine(allow_remote: bool = False) -> Engine:
-    docling = DoclingEngine()
-    if docling.is_available():
-        return docling
+    return build_engine_chain("auto", allow_remote=allow_remote, fallback=False)[0]
+
+
+def build_engine_chain(engine: str, allow_remote: bool, fallback: bool) -> list[Engine]:
+    if engine != "auto":
+        if engine in REMOTE_ENGINES and not allow_remote:
+            raise EngineUnavailable(f"引擎 {engine} 需要显式允许远程处理")
+        primary = create_engine(engine)
+        if not primary.is_available():
+            raise EngineUnavailable(f"引擎 {engine} 不可用或未配置")
+        return [primary]
+
+    candidates: list[Engine] = [DoclingEngine(), MinerUEngine()]
     if allow_remote:
-        raise EngineUnavailable("docling is unavailable and remote engine is not implemented yet")
-    raise EngineUnavailable("no local engine available; install docling or enable remote engine")
+        candidates.extend([OpenAIEngine(), DeepSeekOCREngine()])
+    available = [candidate for candidate in candidates if candidate.is_available()]
+    if not available:
+        raise EngineUnavailable("没有可用引擎；请安装本地模型或配置远程接口")
+    if not fallback:
+        return available[:1]
+    return available
