@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 import time
@@ -14,6 +15,7 @@ from ocr_to_epub.api.jobs import JobManager, create_jobs_router
 from ocr_to_epub.api.settings import SettingsManager
 from ocr_to_epub.api.store import ApiError, DataStore
 from ocr_to_epub.api.system import create_system_router
+from ocr_to_epub.api.tools import ToolManager, create_tools_router
 from ocr_to_epub.config import load_runtime_config
 from ocr_to_epub.models.downloader import DownloadManager
 
@@ -38,17 +40,23 @@ def create_app(data_dir: Path, queue_size: int | None = None) -> FastAPI:
         is_conversion_running=lambda: manager.summary()["running"] is not None,
     )
     manager.downloads = downloads
+    gate = asyncio.Lock()
+    manager.gate = gate
+    tools = ToolManager(store, gate=gate)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         await manager.start()
+        await tools.start()
         try:
             yield
         finally:
+            await tools.stop()
             await manager.stop()
 
     app = FastAPI(title="MyBooks PDF2EPUB", version=__version__, lifespan=lifespan)
     app.state.manager = manager
+    app.state.tools = tools
     app.state.store = store
     app.state.settings = settings
     app.state.downloads = downloads
@@ -88,6 +96,7 @@ def create_app(data_dir: Path, queue_size: int | None = None) -> FastAPI:
 
     app.include_router(create_jobs_router(manager), prefix="/api")
     app.include_router(create_system_router(store, settings, manager, downloads), prefix="/api")
+    app.include_router(create_tools_router(tools), prefix="/api")
 
     dist_dir = Path(__file__).resolve().parents[2] / "web" / "dist"
 

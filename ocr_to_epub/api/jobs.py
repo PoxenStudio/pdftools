@@ -162,6 +162,7 @@ class JobManager:
         self._cancel_deadline: float | None = None
         self._idempotency: dict[str, tuple[str, datetime]] = {}
         self.downloads: Any = None
+        self.gate: asyncio.Lock | None = None
         self.project_root = Path(__file__).resolve().parents[2]
 
     async def start(self) -> None:
@@ -514,6 +515,15 @@ class JobManager:
                 self._finish(job, "failed", "任务执行器异常")
 
     async def _run_job(self, job: dict[str, Any]) -> None:
+        if self.gate is None:
+            await self._execute_job(job)
+            return
+        async with self.gate:
+            if job.get("status") != "queued":
+                return
+            await self._execute_job(job)
+
+    async def _execute_job(self, job: dict[str, Any]) -> None:
         while self.downloads is not None and self.downloads.running:
             await asyncio.sleep(0.5)
         job_id = job["id"]

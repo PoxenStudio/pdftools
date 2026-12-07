@@ -9,6 +9,9 @@ from ocr_to_epub.errors import AppError, UsageError
 from ocr_to_epub.log import setup_logging
 from ocr_to_epub.service.options import ConvertOptions
 from ocr_to_epub.service.pipeline import convert
+from ocr_to_epub.tools.context import RunContext
+from ocr_to_epub.tools.runner import run_tool
+from ocr_to_epub.tools.spec import TOOL_SPECS, ToolCanceled, ToolExecutionError, ToolValidationError
 
 LOGGER = logging.getLogger("cli")
 SUBCOMMANDS = {"convert", "models", "tools", "serve"}
@@ -77,7 +80,7 @@ def build_parser() -> argparse.ArgumentParser:
     run_parser.add_argument("--password")
     run_parser.add_argument("--password-stdin", action="store_true")
     run_parser.add_argument("--confirm-authorized", action="store_true")
-    tools_parser.set_defaults(handler=_handle_not_implemented)
+    tools_parser.set_defaults(handler=_handle_tools)
 
     serve_parser = subparsers.add_parser("serve", help="启动 WebUI")
     serve_parser.add_argument("--host", default="127.0.0.1")
@@ -151,6 +154,84 @@ def _handle_serve(args: argparse.Namespace) -> int:
     LOGGER.info("serve_start host=%s port=%s data_dir=%s", args.host, args.port, data_dir)
     uvicorn.run(app, host=args.host, port=args.port, log_config=None, access_log=False)
     return 0
+
+
+def _handle_tools(args: argparse.Namespace) -> int:
+    if args.tools_command == "list":
+        for spec in TOOL_SPECS.values():
+            print(f"{spec.id}\t{spec.name}\t{spec.engine}\t输入 {spec.min_inputs}-{spec.max_inputs}")
+        return 0
+    if args.tools_command != "run":
+        raise UsageError("请使用 tools list 或 tools run")
+    setup_logging("INFO", console=True)
+    options = _tool_options(args)
+    image = args.image.expanduser() if args.image else None
+    inputs = [path.expanduser() for path in args.inputs]
+    output = args.output.expanduser()
+    result_box: dict = {}
+
+    def progress(done: int, total: int, note: str | None) -> None:
+        if total:
+            LOGGER.info("tool_progress done=%s total=%s note=%s", done, total, note or "")
+
+    context = RunContext(
+        task_dir=output.parent,
+        progress=progress,
+        is_canceled=lambda: False,
+    )
+    try:
+        result_box = run_tool(args.tool, inputs, output, options, context, image=image)
+    except ToolValidationError as exc:
+        raise UsageError(str(exc)) from exc
+    except ToolExecutionError as exc:
+        raise AppError(str(exc)) from exc
+    except ToolCanceled as exc:
+        LOGGER.warning("tool_canceled reason=%s", exc)
+        return 130
+    print(f"output={output}")
+    if result_box:
+        details = " ".join(f"{key}={value}" for key, value in result_box.items() if key != "output")
+        if details:
+            print(details)
+    return 0
+
+
+def _tool_options(args: argparse.Namespace) -> dict:
+    options: dict = {}
+    if args.pages:
+        options["pages"] = args.pages
+    if args.mode and args.tool == "watermark-remove":
+        options["mode"] = args.mode
+    if args.keyword:
+        options["keywords"] = args.keyword
+    if args.rect:
+        options["rects"] = [_parse_rect(value) for value in args.rect]
+    if args.text:
+        options["text"] = args.text
+    if args.password_stdin:
+        import getpass
+
+        options["password"] = getpass.getpass("PDF 密码: ")
+    elif args.password:
+        options["password"] = args.password
+    if args.tool == "encrypt":
+        options["user_password"] = options.pop("password", "")
+        options["owner_password"] = options["user_password"]
+    if args.tool == "watermark-remove":
+        if not args.confirm_authorized:
+            raise UsageError("去水印需要 --confirm-authorized 确认有权处理该文档")
+        options["confirm_authorized"] = True
+    return options
+
+
+def _parse_rect(value: str) -> list[float]:
+    parts = value.split(",")
+    if len(parts) != 4:
+        raise UsageError("--rect 需要 x0,y0,x1,y1 四个数字")
+    try:
+        return [float(part) for part in parts]
+    except ValueError as exc:
+        raise UsageError("--rect 坐标必须是数字") from exc
 
 
 def _handle_not_implemented(args: argparse.Namespace) -> int:

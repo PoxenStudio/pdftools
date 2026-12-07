@@ -137,6 +137,33 @@ class DataStore:
                 sessions.append(session)
         return sessions
 
+    def tool_task_dir(self, task_id: str) -> Path:
+        return self.tools_dir / task_id
+
+    def tool_task_path(self, task_id: str) -> Path:
+        return self.tool_task_dir(task_id) / "task.json"
+
+    def save_tool_task(self, task: dict[str, Any]) -> None:
+        atomic_write_json(self.tool_task_path(task["id"]), task)
+
+    def read_tool_task(self, task_id: str) -> dict[str, Any] | None:
+        return read_json(self.tool_task_path(task_id))
+
+    def list_tool_tasks(self) -> list[dict[str, Any]]:
+        if not self.tools_dir.exists():
+            return []
+        tasks = []
+        for directory in sorted(self.tools_dir.iterdir()):
+            if not directory.is_dir():
+                continue
+            task = read_json(directory / "task.json")
+            if task is not None:
+                tasks.append(task)
+        return tasks
+
+    def delete_tool_task(self, task_id: str) -> None:
+        shutil.rmtree(self.tool_task_dir(task_id), ignore_errors=True)
+
     def read_settings(self) -> dict[str, Any] | None:
         return read_json(self.settings_path)
 
@@ -147,6 +174,7 @@ class DataStore:
         now = datetime.now().astimezone()
         removed_jobs = 0
         removed_uploads = 0
+        removed_tools = 0
         for job in self.list_jobs():
             if job.get("status") not in {"succeeded", "partial", "failed", "canceled"}:
                 continue
@@ -161,4 +189,11 @@ class DataStore:
             if expires and now > expires:
                 self.delete_upload(session["id"])
                 removed_uploads += 1
-        return {"jobs": removed_jobs, "uploads": removed_uploads}
+        for task in self.list_tool_tasks():
+            if task.get("status") not in {"succeeded", "failed", "canceled"}:
+                continue
+            finished = parse_iso(task.get("finished_at"))
+            if finished and now - finished > timedelta(days=retention_days):
+                self.delete_tool_task(task["id"])
+                removed_tools += 1
+        return {"jobs": removed_jobs, "uploads": removed_uploads, "tools": removed_tools}
