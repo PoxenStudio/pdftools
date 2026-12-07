@@ -37,3 +37,20 @@ def test_convert_text_pdf_writes_content_and_report(tmp_path: Path) -> None:
     assert result.workdir.content_path.exists()
     assert (workdir / result.workdir.run_key / "pages" / "0001.md").exists()
     assert result.report_path.exists()
+    assert result.epub.path.exists()
+    assert result.epub.chapters == 1
+
+
+def test_convert_resume_reuses_completed_pages(tmp_path: Path) -> None:
+    source = tmp_path / "book.pdf"
+    output = tmp_path / "book.epub"
+    workdir = tmp_path / "work"
+    _text_pdf(source)
+    options = ConvertOptions(input_path=source, output_path=output, workdir=workdir)
+    first = convert(options)
+    second = convert(options)
+    assert second.report.pages == 1
+    assert second.report.ok_pages == 1
+    assert second.report.per_page[0].page == 1
+    assert second.epub.path.exists()
+    assert first.workdir.run_key == second.workdir.run_key

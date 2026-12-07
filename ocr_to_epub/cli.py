@@ -133,6 +133,7 @@ def _handle_convert(args: argparse.Namespace) -> int:
         f"elapsed={report.elapsed_sec:.1f}s"
     )
     print(f"report={result.report_path}")
+    print(f"epub={result.epub.path}")
     if result.workdir.path.exists():
         print(f"workdir={result.workdir.path}")
     return 6 if report.failed_pages else 0

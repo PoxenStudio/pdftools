@@ -8,10 +8,15 @@ from typing import Callable
 
 from ocr_to_epub.engines import create_engine, select_default_engine
 from ocr_to_epub.engines.base import Engine, PageArtifact, PageInput
+from ocr_to_epub.epub.builder import EpubResult, build_epub
+from ocr_to_epub.epub.metadata import resolve_metadata
 from ocr_to_epub.errors import AllPagesFailed, EngineUnavailable
 from ocr_to_epub.pdf.loader import PagePlan, PdfLoader
 from ocr_to_epub.pdf.preprocess import PreprocessOptions, preprocess_image
 from ocr_to_epub.pdf.render import render_page_image
+from ocr_to_epub.postprocess.chapters import split_chapters
+from ocr_to_epub.postprocess.furniture import strip_furniture
+from ocr_to_epub.postprocess.paragraphs import compact_blank_lines, merge_paragraphs
 from ocr_to_epub.report import PageRecord, Report
 from ocr_to_epub.service.options import ConvertOptions
 from ocr_to_epub.workdir import Workdir, build_run_key
@@ -28,6 +33,7 @@ class ConvertResult:
     workdir: Workdir
     engine: str
     report_path: Path
+    epub: EpubResult
 
 
 def _workdir_root(options: ConvertOptions) -> tuple[Path, bool]:
@@ -212,6 +218,24 @@ def convert(options: ConvertOptions, progress: ProgressCallback | None = None) -
                 progress(index, len(plans), record)
 
         content = workdir.merge_pages([plan.page_number for plan in plans])
+        page_texts = [
+            workdir.read_page(plan.page_number)
+            for plan in plans
+            if workdir.page_path(plan.page_number).exists()
+        ]
+        cleaned = strip_furniture(page_texts, options.page_header_footer)
+        content = compact_blank_lines(merge_paragraphs("\n\n".join(cleaned)))
+        workdir.content_path.write_text(content, encoding="utf-8")
+        chapters = split_chapters(content, options.chapter_split, options.fixed_chapter_pages)
+        metadata = resolve_metadata(options, loader)
+        epub_result = build_epub(
+            chapters=chapters,
+            assets_dir=workdir.assets_dir,
+            output_path=options.output_path,
+            metadata=metadata,
+            toc_depth=options.toc_depth,
+            cover=options.cover,
+        )
         report.elapsed_sec = time.monotonic() - started
         if report.ok_pages == 0:
             raise AllPagesFailed("all pages failed")
@@ -235,6 +259,7 @@ def convert(options: ConvertOptions, progress: ProgressCallback | None = None) -
             workdir=workdir,
             engine=engine_name,
             report_path=report_path,
+            epub=epub_result,
         )
     finally:
         loader.close()
