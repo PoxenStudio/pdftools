@@ -14,6 +14,7 @@ def setup_logging(
     log_dir: Path | None = None,
     name: str = "server",
     console: bool = True,
+    rotate: bool = True,
 ) -> logging.Logger:
     logger = logging.getLogger()
     logger.setLevel(getattr(logging, level.upper(), logging.INFO))
@@ -30,15 +31,19 @@ def setup_logging(
     if log_dir is not None:
         try:
             log_dir.mkdir(parents=True, exist_ok=True)
-            file_handler = RotatingFileHandler(
-                log_dir / f"{name}.log",
-                maxBytes=DEFAULT_LOG_LIMIT,
-                backupCount=DEFAULT_LOG_BACKUPS,
-                encoding="utf-8",
-            )
+            log_path = log_dir / f"{name}.log"
+            if rotate:
+                file_handler: logging.Handler = RotatingFileHandler(
+                    log_path,
+                    maxBytes=DEFAULT_LOG_LIMIT,
+                    backupCount=DEFAULT_LOG_BACKUPS,
+                    encoding="utf-8",
+                )
+            else:
+                file_handler = logging.FileHandler(log_path, encoding="utf-8")
             file_handler.setFormatter(formatter)
             logger.addHandler(file_handler)
-            logging.getLogger(__name__).info("log_file=%s", log_dir / f"{name}.log")
+            logging.getLogger(__name__).info("log_file=%s", log_path)
         except OSError as exc:
             logging.getLogger(__name__).warning("log_file_disabled reason=%s", exc)
     return logger

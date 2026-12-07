@@ -85,7 +85,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve_parser.add_argument("--data-dir", type=Path, default=Path("./data"))
     serve_parser.add_argument("--queue-size", type=int, default=3)
     serve_parser.add_argument("--log-level", default="INFO")
-    serve_parser.set_defaults(handler=_handle_not_implemented)
+    serve_parser.set_defaults(handler=_handle_serve)
     return parser
 
 
@@ -137,6 +137,20 @@ def _handle_convert(args: argparse.Namespace) -> int:
     if result.workdir.path.exists():
         print(f"workdir={result.workdir.path}")
     return 6 if report.failed_pages else 0
+
+
+def _handle_serve(args: argparse.Namespace) -> int:
+    import uvicorn
+
+    from ocr_to_epub.api.app import create_app
+
+    data_dir = args.data_dir.expanduser().resolve()
+    data_dir.mkdir(parents=True, exist_ok=True)
+    setup_logging(args.log_level, log_dir=data_dir / "logs", name="server", console=True)
+    app = create_app(data_dir, queue_size=args.queue_size)
+    LOGGER.info("serve_start host=%s port=%s data_dir=%s", args.host, args.port, data_dir)
+    uvicorn.run(app, host=args.host, port=args.port, log_config=None, access_log=False)
+    return 0
 
 
 def _handle_not_implemented(args: argparse.Namespace) -> int:
