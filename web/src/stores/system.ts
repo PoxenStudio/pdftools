@@ -56,6 +56,14 @@ export const useSystemStore = defineStore('system', () => {
     }
   }
 
+  async function refreshModels(): Promise<void> {
+    try {
+      models.value = await getModels()
+    } catch (err) {
+      error.value = errorMessage(err)
+    }
+  }
+
   async function save(payload: SettingsUpdate): Promise<Settings> {
     saving.value = true
     try {
@@ -85,6 +93,7 @@ export const useSystemStore = defineStore('system', () => {
     error,
     load,
     refreshCapabilities,
+    refreshModels,
     save,
     runRemoteTest,
     engineAvailable,

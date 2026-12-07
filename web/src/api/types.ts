@@ -202,12 +202,55 @@ export interface SettingsUpdate {
   auto_download?: boolean
 }
 
+export interface ModelFileInfo {
+  name: string
+  size: number
+  path: string
+}
+
+export interface ModelItem {
+  id: string
+  engine: EngineName
+  label: string
+  license: string
+  size: number
+  installed: boolean
+  files: ModelFileInfo[]
+}
+
+export type DownloadStatus = 'running' | 'completed' | 'failed' | 'canceled'
+
+export interface DownloadTask {
+  id: string
+  status: DownloadStatus
+  models: string[]
+  mirror: MirrorName
+  files_total: number
+  files_done: number
+  done_bytes: number
+  total_bytes: number
+  percent: number
+  speed_bytes: number
+  current_model: string | null
+  current_file: string | null
+  error: string | null
+  started_at: string
+  finished_at: string | null
+}
+
+export interface DownloadStart {
+  models: string[]
+  mirror?: MirrorName
+  mirror_url?: string
+}
+
 export interface ModelsResponse {
-  items: Array<Record<string, unknown>>
+  items: ModelItem[]
   mirrors: MirrorName[]
   mirror: MirrorName
   auto_download: boolean
   available: boolean
+  download?: DownloadTask | null
   message?: string
 }
 

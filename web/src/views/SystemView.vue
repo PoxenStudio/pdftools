@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 
 import AppConfirmDialog from '@/components/base/AppConfirmDialog.vue'
 import AppEmptyState from '@/components/base/AppEmptyState.vue'
@@ -8,8 +8,16 @@ import AppPage from '@/components/base/AppPage.vue'
 import AppPanel from '@/components/base/AppPanel.vue'
 import AppStatusTag from '@/components/base/AppStatusTag.vue'
 import { errorMessage } from '@/api/client'
-import type { EngineName, MirrorName, SettingsUpdate } from '@/api/types'
+import { cancelModelDownload, getModelDownload, startModelDownload } from '@/api/system'
+import type {
+  DownloadTask,
+  EngineName,
+  MirrorName,
+  ModelItem,
+  SettingsUpdate,
+} from '@/api/types'
 import { engineOptions } from '@/composables/useEngine'
+import type { StatusSemantic } from '@/composables/useJobStatus'
 import {
   ENGINE_LABELS,
   MIRROR_LABELS,
@@ -89,6 +97,46 @@ const testResults = reactive<Record<RemoteProvider, string>>({
 })
 const clearProvider = ref<RemoteProvider | null>(null)
 const clearing = ref(false)
+
+const download = ref<DownloadTask | null>(null)
+const startingModel = ref<string | null>(null)
+const canceling = ref(false)
+let pollTimer: number | null = null
+
+const models = computed(() => system.models)
+const downloading = computed(() => download.value?.status === 'running')
+const downloadLabel = computed(() => {
+  if (!download.value) {
+    return ''
+  }
+  return download.value.models
+    .map((id) => models.value?.items.find((item) => item.id === id)?.label ?? id)
+    .join('、')
+})
+const downloadStatus = computed<StatusSemantic>(() => {
+  switch (download.value?.status) {
+    case 'completed':
+      return 'success'
+    case 'failed':
+      return 'danger'
+    case 'canceled':
+      return 'warning'
+    default:
+      return 'info'
+  }
+})
+const downloadStatusLabel = computed(() => {
+  switch (download.value?.status) {
+    case 'completed':
+      return '已完成'
+    case 'failed':
+      return '失败'
+    case 'canceled':
+      return '已取消'
+    default:
+      return '下载中'
+  }
+})
 
 const capabilities = computed(() => system.capabilities)
 const settings = computed(() => system.settings)
@@ -261,6 +309,90 @@ async function confirmClear(): Promise<void> {
     clearing.value = false
   }
 }
+
+function stopPolling(): void {
+  if (pollTimer !== null) {
+    window.clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+async function pollDownload(): Promise<void> {
+  const current = download.value
+  if (!current || current.status !== 'running') {
+    stopPolling()
+    return
+  }
+  try {
+    const next = await getModelDownload(current.id)
+    download.value = next
+    if (next.status !== 'running') {
+      stopPolling()
+      await system.refreshModels()
+    }
+  } catch {
+    stopPolling()
+  }
+}
+
+function startPolling(): void {
+  if (pollTimer !== null) {
+    return
+  }
+  pollTimer = window.setInterval(() => {
+    void pollDownload()
+  }, 1000)
+}
+
+async function startDownload(item: ModelItem): Promise<void> {
+  startingModel.value = item.id
+  try {
+    download.value = await startModelDownload({
+      models: [item.id],
+      mirror: settings.value?.mirror ?? 'auto',
+      mirror_url: settings.value?.mirror_url ?? '',
+    })
+    startPolling()
+    toast.success(`已开始下载 ${item.label}`)
+  } catch (error) {
+    toast.error(errorMessage(error))
+  } finally {
+    startingModel.value = null
+  }
+}
+
+async function cancelDownload(): Promise<void> {
+  if (!download.value) {
+    return
+  }
+  canceling.value = true
+  try {
+    download.value = await cancelModelDownload(download.value.id)
+    stopPolling()
+    await system.refreshModels()
+    toast.success('下载已取消')
+  } catch (error) {
+    toast.error(errorMessage(error))
+  } finally {
+    canceling.value = false
+  }
+}
+
+watch(
+  () => system.models?.download ?? null,
+  (value) => {
+    if (!value) {
+      return
+    }
+    download.value = value
+    if (value.status === 'running') {
+      startPolling()
+    }
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(stopPolling)
 </script>
 
 <template>
@@ -439,12 +571,76 @@ async function confirmClear(): Promise<void> {
         </p>
       </AppPanel>
 
-      <AppPanel title="模型">
-        <AppEmptyState
-          icon="mdi-download-outline"
-          title="模型管理将在 M4 提供"
-          :description="system.models?.message ?? '届时可在此查看模型清单、镜像源与下载进度。'"
-        />
+      <AppPanel title="模型" subtitle="按引擎查看模型状态；下载使用当前镜像设置">
+        <template #actions>
+          <v-btn
+            size="small"
+            variant="text"
+            :loading="system.loading"
+            @click="system.load(true)"
+          >
+            刷新
+          </v-btn>
+        </template>
+
+        <div v-if="download" class="system-download">
+          <div class="system-download__head">
+            <span class="system__engine-name">{{ downloadLabel }}</span>
+            <AppStatusTag :status="downloadStatus" :label="downloadStatusLabel" />
+          </div>
+          <v-progress-linear
+            :model-value="download.percent"
+            height="8"
+            rounded
+            color="primary"
+          />
+          <p class="system-form__hint">
+            {{ formatBytes(download.done_bytes) }} / {{ formatBytes(download.total_bytes) }}
+            · {{ download.percent }}% · {{ formatBytes(download.speed_bytes) }}/s
+            <span v-if="download.current_file"> · {{ download.current_file }}</span>
+          </p>
+          <p v-if="download.error" class="system-form__error">{{ download.error }}</p>
+          <v-btn
+            v-if="download.status === 'running'"
+            size="small"
+            variant="outlined"
+            :loading="canceling"
+            @click="cancelDownload"
+          >
+            取消下载
+          </v-btn>
+        </div>
+
+        <p class="system__note">
+          当前镜像：{{ MIRROR_LABELS[models?.mirror ?? 'auto'] }}；可在设置页修改镜像或自定义地址。
+        </p>
+
+        <ul class="system__engines">
+          <li v-for="item in models?.items ?? []" :key="item.id" class="system__engine">
+            <div class="system__engine-main">
+              <span class="system__engine-name">{{ item.label }}</span>
+              <span class="system__engine-note">
+                {{ ENGINE_LABELS[item.engine] ?? item.engine }} · {{ formatBytes(item.size) }} ·
+                {{ item.license }}
+              </span>
+            </div>
+            <div class="system__download-actions">
+              <AppStatusTag
+                :status="item.installed ? 'success' : 'neutral'"
+                :label="item.installed ? '已安装' : '未安装'"
+              />
+              <v-btn
+                size="small"
+                variant="tonal"
+                :disabled="item.installed || downloading"
+                :loading="startingModel === item.id"
+                @click="startDownload(item)"
+              >
+                下载
+              </v-btn>
+            </div>
+          </li>
+        </ul>
       </AppPanel>
     </template>
 
@@ -638,7 +834,7 @@ async function confirmClear(): Promise<void> {
                 label="任务开始时自动下载缺失模型"
                 :disabled="system.saving"
               />
-              <p class="system-form__hint">M4 生效；关闭后缺失模型会让任务失败。</p>
+              <p class="system-form__hint">缺失模型可在“状态”页的“模型”区块手动下载。</p>
             </div>
           </div>
         </AppPanel>
@@ -766,6 +962,31 @@ async function confirmClear(): Promise<void> {
   margin-top: var(--at-space-3);
   font-size: var(--at-font-sm);
   color: var(--at-text-secondary);
+}
+
+.system-download {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-2);
+  padding: var(--at-space-3);
+  margin-bottom: var(--at-space-3);
+  border: 1px solid var(--at-border-soft);
+  border-radius: var(--at-radius-lg);
+  background: var(--at-bg-soft);
+}
+
+.system-download__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--at-space-3);
+}
+
+.system__download-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--at-space-2);
+  flex-shrink: 0;
 }
 
 .system__warning {

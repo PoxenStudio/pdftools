@@ -1,6 +1,8 @@
 import { request } from './client'
 import type {
   Capabilities,
+  DownloadStart,
+  DownloadTask,
   ModelsResponse,
   RemoteTestResponse,
   Settings,
@@ -21,6 +23,18 @@ export function updateSettings(payload: SettingsUpdate): Promise<Settings> {
 
 export function getModels(signal?: AbortSignal): Promise<ModelsResponse> {
   return request<ModelsResponse>('/system/models', { signal })
+}
+
+export function startModelDownload(payload: DownloadStart): Promise<DownloadTask> {
+  return request<DownloadTask>('/system/models/download', { method: 'POST', body: payload })
+}
+
+export function getModelDownload(id: string, signal?: AbortSignal): Promise<DownloadTask> {
+  return request<DownloadTask>(`/system/models/download/${id}`, { signal })
+}
+
+export function cancelModelDownload(id: string): Promise<DownloadTask> {
+  return request<DownloadTask>(`/system/models/download/${id}/cancel`, { method: 'POST' })
 }
 
 export function testRemote(provider: 'openai' | 'deepseek-ocr'): Promise<RemoteTestResponse> {
