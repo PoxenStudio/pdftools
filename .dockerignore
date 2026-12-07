@@ -4,6 +4,7 @@
 .DS_Store
 .idea
 .vscode
+.cache
 .pytest_cache
 .screenshots
 artifacts

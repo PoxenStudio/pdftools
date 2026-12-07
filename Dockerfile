@@ -24,7 +24,7 @@ ARG PDFCPU_BASE_URL=
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates curl fonts-noto-cjk libgl1 libglib2.0-0 supervisor xz-utils \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
 COPY docker/pip-install.sh /usr/local/bin/pip-install
 RUN set -eux; \
     case "${TARGETARCH:-$(uname -m)}" in \
