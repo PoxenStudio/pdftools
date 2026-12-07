@@ -754,9 +754,74 @@ Notion's geometry is sober-editorial — `{rounded.md}` (8px) buttons distinguis
 **`footer-link`** — Individual footer link.
 - Background transparent, text `{colors.steel}`, typography `{typography.body-sm}`, padding `{spacing.xxs} 0`.
 
+## Page Patterns
+
+### PDF Workspace (Upload-First)
+
+产品决策：首页先上传 PDF，再选择工具。借鉴 PDF Craft 的“上传区 → 文档上下文 → 工具选择”信息架构；视觉继续使用本规范的浅色 token，不采用其深色页面和红棕色 CTA。
+
+**页面结构**
+
+| 区域 | 内容 | 组件 |
+| --- | --- | --- |
+| 顶部导航 | 工作台、任务、PDF 工具、系统 | 现有导航 |
+| Hero 工作台 | H1、一句说明、上传区 | `workspace-hero`、`upload-dropzone` |
+| 上传后 | 文件摘要、工具选择、参数面板、结果 | `file-summary`、`tool-picker-card`、`tool-parameter-panel`、`result-panel` |
+| 最近任务 | 最近 3 条转换或工具任务 | `comparison-table` 或紧凑列表 |
+
+**空态**
+
+- H1 用价值描述，不用“万能工具箱”这类泛词。示例：“把 PDF 变成可读的 EPUB，或做一次干净的处理。”
+- 副标题说明本地运行、文件不外传、支持扫描件。
+- 上传区是首屏视觉中心，宽度 720–880px，居中；不要在首屏先铺完整工具目录。
+- 上传区：2px dashed `{colors.hairline-strong}`，`{rounded.lg}`，padding `{spacing.xxxl}`，min-height 240px；拖入时边框 `{colors.primary}`，底色 `{colors.card-tint-sky}`。
+- 主按钮 `button-primary`，文案“选择 PDF”；副文案“或把文件拖到这里，支持多选”。
+- 上传区下方只放 4 个高频入口：转 EPUB、合并、压缩、去水印；更多工具进 `/tools`。
+
+**上传后**
+
+- 文件摘要放在工具选择上方：文件名、页数、大小、加密状态；多文件显示列表和总页数。
+- 标题改为“这份文档，你想怎么用？”，工具卡片按“转换 / 整理 / 安全 / 水印”分组，每组不超过 6 个。
+- 工具卡片：`card-base`，标题 `heading-5`，一句话 `body-sm`，右上角 `badge-tag-*` 标“本地 / 多文件 / 实验性”；整卡可点，hover 边框 `{colors.primary}`。
+- “转 EPUB”固定第一张，用 `card-feature` 或 `{colors.card-tint-lavender}` 强调；其余白底。
+- 选择工具后展开参数面板，不离开当前文件上下文；执行后在同一页显示结果。
+- 去水印额外显示前后对比和“尽力而为”提示。
+
+**工作区布局**
+
+- 左侧文件摘要 280px，右侧工具选择、参数、进度和结果。
+- 参数面板宽度 360–420px；底部固定主按钮，滚动时可见。
+- 移动端文件摘要折叠成顶部条，参数面板用全屏抽屉。
+
+**交互规则**
+
+- 上传即解析页数和加密状态；解析中显示 skeleton，失败在卡片内显示原因和重试。
+- 多文件时仅“合并”默认启用；其他工具默认取第一个文件，参数面板允许切换。
+- 工具深链 `/tools?tool=merge` 打开上传态并预选工具；上传完成后直接展开参数面板。
+- 上传会话 24 小时过期；离开页面不丢文件，超过 TTL 清理。
+- 键盘：上传区可 Tab 聚焦、Enter 打开文件选择；拖拽区有 `aria-label`；解析结果用 `aria-live="polite"` 播报。
+- 响应式：工具卡片 3→2→1 列；文件摘要从左侧栏变为顶部条。
+
+**文案**
+
+- 用“先上传，再选择要做什么”这类直白表达，不用“智能工作流”“一键魔法”等夸张词。
+- 空态、解析失败、密码错误、去水印提示都要给出下一步动作。
+- 去水印确认文案：“仅处理你有权修改的文档。去除结果不保证完全无痕。”
+
+**新增组件**
+
+- `workspace-hero`：居中容器，最大宽 880px，上下 `{spacing.section}`。
+- `upload-dropzone`：见上；错误态边框 `{colors.semantic-error}`，底色 `{colors.card-tint-rose}`。
+- `file-summary`：`card-base`，左侧文件图标，右侧名称和元信息；多文件用紧凑列表。
+- `tool-picker-card`：`card-base`，hover `{colors.primary}` 边框，选中 2px `{colors.primary}` 边框加 `{colors.card-tint-sky}` 底。
+- `tool-parameter-panel`：`{colors.canvas}` 底，顶部 `hairline` 分隔，底部固定操作区。
+- `result-panel`：成功用 `badge-tag-green`，失败用 `{colors.semantic-error}`；下载按钮 `button-primary`。
+
 ## Do's and Don'ts
 
 ### Do
+- 首页首屏先放上传区，再放工具入口；上传后按文件类型推荐工具
+- 工具参数在文件上下文内展开，切换工具不重新上传
 - Use `{colors.primary}` (purple) as the dominant CTA across all surfaces — it's the brand's recognizable signal
 - Pair deep navy hero bands ({colors.brand-navy}) with the purple button + decorative sticky-note dots
 - Use pastel feature card tints (peach, rose, mint, lavender, sky, yellow) generously
@@ -767,6 +832,8 @@ Notion's geometry is sober-editorial — `{rounded.md}` (8px) buttons distinguis
 - Use the workspace mockup card on hero bands to show actual product UI
 
 ### Don't
+- 不要把完整工具目录作为首页首屏
+- 不要照搬外部产品的深色主题、红棕 CTA 或营销页结构
 - Don't use the purple for body text or large background surfaces
 - Don't use pill-shaped buttons; Notion's geometry is rectangular-sober
 - Don't mix link-blue ({colors.link-blue}) with primary-purple ({colors.primary}) — they have distinct roles

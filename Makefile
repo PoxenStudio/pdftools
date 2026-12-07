@@ -1,0 +1,48 @@
+.PHONY: all web web-install docker build setup-multiarch build-multiarch push serve clean
+
+VER := $(shell git branch --show-current | tr '/' '-')
+ifeq ($(VER),)
+VER := dev
+endif
+
+IMAGE ?= poxenstudio/pdf2epub
+BUILDER := shukubuilder
+ARCH := $(shell uname -m)
+PLATFORM ?= linux/$(shell if [ "$(ARCH)" = "x86_64" ]; then echo "amd64"; elif [ "$(ARCH)" = "aarch64" ] || [ "$(ARCH)" = "arm64" ]; then echo "arm64"; else echo "amd64"; fi)
+PDFCPU_VERSION ?= v0.16.4
+PDFCPU_BASE_URL ?=
+BUILD_ARGS := --build-arg BUILD_COUNTRY=CN --build-arg GIT_VERSION=$(VER) --build-arg PDFCPU_VERSION=$(PDFCPU_VERSION) --build-arg PDFCPU_BASE_URL=$(PDFCPU_BASE_URL)
+
+all: docker
+
+web-install:
+	cd web && npm ci
+
+web: web-install
+	cd web && npm run build
+
+docker:
+	docker build --pull --platform=$(PLATFORM) $(BUILD_ARGS) -f Dockerfile -t $(IMAGE):latest -t $(IMAGE):$(VER) --target production .
+
+build: docker
+
+setup-multiarch:
+	docker run --privileged --rm tonistiigi/binfmt --install all
+	docker buildx create --use --name $(BUILDER) || docker buildx use $(BUILDER)
+	docker buildx inspect $(BUILDER) --bootstrap
+
+build-multiarch:
+	docker buildx build --pull --platform=linux/amd64,linux/arm64 \
+		--builder $(BUILDER) $(BUILD_ARGS) \
+		-f Dockerfile -t $(IMAGE):latest -t $(IMAGE):$(VER) \
+		--target production --push .
+
+push:
+	docker push $(IMAGE):latest
+	docker push $(IMAGE):$(VER)
+
+serve: web
+	python -m ocr_to_epub serve --host 127.0.0.1 --port 8080 --data-dir ./data
+
+clean:
+	rm -rf web/dist
