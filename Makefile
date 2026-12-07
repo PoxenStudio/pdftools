@@ -1,4 +1,4 @@
-.PHONY: all web web-install docker build setup-multiarch build-multiarch push serve clean wheels wheels-arm64 wheels-amd64
+.PHONY: all web web-install docker build setup-multiarch build-multiarch push serve clean wheels wheels-force
 
 VER := $(shell git branch --show-current | tr '/' '-')
 ifeq ($(VER),)
@@ -23,11 +23,20 @@ all: docker
 
 wheels: wheels-$(patsubst linux/%,%,$(PLATFORM))
 
-wheels-arm64:
-	$(call download_wheels,arm64,linux/arm64)
+wheels-arm64: $(PACKAGES_DIR)/arm64/.wheels-complete
+wheels-amd64: $(PACKAGES_DIR)/amd64/.wheels-complete
 
-wheels-amd64:
+wheels-force:
+	rm -f $(PACKAGES_DIR)/*/*.whl $(PACKAGES_DIR)/*/.wheels-complete
+	$(MAKE) wheels
+
+$(PACKAGES_DIR)/arm64/.wheels-complete: requirements-docling.txt requirements-mineru.txt pyproject.toml README.md
+	$(call download_wheels,arm64,linux/arm64)
+	@touch $@
+
+$(PACKAGES_DIR)/amd64/.wheels-complete: requirements-docling.txt requirements-mineru.txt pyproject.toml README.md
 	$(call download_wheels,amd64,linux/amd64)
+	@touch $@
 
 define download_wheels
 	mkdir -p $(PACKAGES_DIR)/$(1)
@@ -36,10 +45,10 @@ define download_wheels
 		-v "$(CURDIR):/src:ro" \
 		-w /tmp \
 		$(WHEELS_IMAGE) sh -c 'cp -a /src /tmp/src && cd /tmp/src \
-		&& pip download --dest /wheels --only-binary=:all: "setuptools>=69" wheel \
-		&& pip download --dest /wheels --only-binary=:all: -r requirements-docling.txt \
-		&& pip download --dest /wheels --only-binary=:all: -r requirements-mineru.txt \
-		&& pip download --dest /wheels --only-binary=:all: .'
+		&& pip download --find-links=/wheels --dest /wheels --only-binary=:all: "setuptools>=69" wheel \
+		&& pip download --find-links=/wheels --dest /wheels --only-binary=:all: -r requirements-docling.txt \
+		&& pip download --find-links=/wheels --dest /wheels --only-binary=:all: -r requirements-mineru.txt \
+		&& pip download --find-links=/wheels --dest /wheels --only-binary=:all: .'
 endef
 
 web-install:
