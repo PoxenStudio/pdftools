@@ -69,7 +69,7 @@ push:
 	docker push $(IMAGE):$(VER)
 
 serve: web
-	python -m ocr_to_epub serve --host 127.0.0.1 --port 8080 --data-dir ./data
+	python -m backend serve --host 127.0.0.1 --port 8080 --data-dir ./data
 
 clean:
 	rm -rf web/dist

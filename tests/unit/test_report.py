@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from ocr_to_epub.report import PageRecord, Report
+from backend.report import PageRecord, Report
 
 
 def test_report_aggregates_records(tmp_path: Path) -> None:

@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from ocr_to_epub.models.downloader import DownloadManager
-from ocr_to_epub.models.manifest import (
+from backend.models.downloader import DownloadManager
+from backend.models.manifest import (
     ModelEntry,
     ModelFile,
     build_url,

@@ -1,6 +1,6 @@
 from PIL import Image
 
-from ocr_to_epub.pdf.preprocess import PreprocessOptions, preprocess_image
+from backend.pdf.preprocess import PreprocessOptions, preprocess_image
 
 
 def test_preprocess_keeps_rgb_by_default() -> None:

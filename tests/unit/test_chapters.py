@@ -1,4 +1,4 @@
-from ocr_to_epub.postprocess.chapters import split_chapters
+from backend.postprocess.chapters import split_chapters
 
 
 def test_split_by_heading() -> None:

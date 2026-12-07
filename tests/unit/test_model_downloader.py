@@ -4,10 +4,10 @@ from pathlib import Path
 import httpx
 import pytest
 
-from ocr_to_epub.api.settings import SettingsManager
-from ocr_to_epub.api.store import ApiError, DataStore
-from ocr_to_epub.models.downloader import DownloadManager
-from ocr_to_epub.models.manifest import ModelEntry, ModelFile
+from backend.api.settings import SettingsManager
+from backend.api.store import ApiError, DataStore
+from backend.models.downloader import DownloadManager
+from backend.models.manifest import ModelEntry, ModelFile
 
 FILES = {"a.bin": b"01234567", "b.bin": b"ABCDEF"}
 

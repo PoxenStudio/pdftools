@@ -1,4 +1,4 @@
-from ocr_to_epub.postprocess.paragraphs import compact_blank_lines, merge_paragraphs
+from backend.postprocess.paragraphs import compact_blank_lines, merge_paragraphs
 
 
 def test_merge_chinese_lines_without_sentence_end() -> None:

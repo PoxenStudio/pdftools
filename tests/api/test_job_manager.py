@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from ocr_to_epub.api.jobs import JobManager
-from ocr_to_epub.api.settings import SettingsManager
-from ocr_to_epub.api.store import ApiError, DataStore, safe_join
+from backend.api.jobs import JobManager
+from backend.api.settings import SettingsManager
+from backend.api.store import ApiError, DataStore, safe_join
 
 
 def _manager(tmp_path: Path, queue_size: int = 1) -> JobManager:

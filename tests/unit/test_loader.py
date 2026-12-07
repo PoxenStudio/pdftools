@@ -2,7 +2,7 @@ from pathlib import Path
 
 import fitz
 
-from ocr_to_epub.pdf.loader import evaluate_text, plan_page
+from backend.pdf.loader import evaluate_text, plan_page
 
 
 def test_evaluate_text_accepts_normal_chinese() -> None:

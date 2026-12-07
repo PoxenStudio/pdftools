@@ -1,4 +1,4 @@
-from ocr_to_epub.postprocess.furniture import strip_furniture
+from backend.postprocess.furniture import strip_furniture
 
 
 def test_strip_furniture_removes_marked_blocks() -> None:

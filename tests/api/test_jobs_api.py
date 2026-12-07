@@ -6,7 +6,7 @@ from pathlib import Path
 import fitz
 from fastapi.testclient import TestClient
 
-from ocr_to_epub.api.app import create_app
+from backend.api.app import create_app
 
 
 def pdf_bytes(text: str = "MyBooks PDF 转 EPUB 文本层测试。" * 6) -> bytes:

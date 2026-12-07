@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from ocr_to_epub.cli import build_parser
+from backend.cli import build_parser
 
 
 def test_parser_defaults_output_and_report() -> None:

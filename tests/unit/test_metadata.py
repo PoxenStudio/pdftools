@@ -2,9 +2,9 @@ from pathlib import Path
 
 import fitz
 
-from ocr_to_epub.epub.metadata import normalize_date, resolve_metadata
-from ocr_to_epub.pdf.loader import PdfLoader
-from ocr_to_epub.service.options import ConvertOptions
+from backend.epub.metadata import normalize_date, resolve_metadata
+from backend.pdf.loader import PdfLoader
+from backend.service.options import ConvertOptions
 
 
 def _pdf_with_metadata(path: Path) -> None:

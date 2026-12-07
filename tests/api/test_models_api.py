@@ -2,7 +2,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from ocr_to_epub.api.app import create_app
+from backend.api.app import create_app
 
 
 def test_models_listing_and_validation(tmp_path: Path) -> None:

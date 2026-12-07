@@ -7,10 +7,10 @@ import pytest
 import xxhash
 from PIL import Image
 
-from ocr_to_epub.tools.context import RunContext
-from ocr_to_epub.tools.pdfcpu import Pdfcpu
-from ocr_to_epub.tools.runner import run_tool
-from ocr_to_epub.tools.spec import ToolValidationError
+from backend.tools.context import RunContext
+from backend.tools.pdfcpu import Pdfcpu
+from backend.tools.runner import run_tool
+from backend.tools.spec import ToolValidationError
 
 
 def _context(tmp_path: Path) -> RunContext:

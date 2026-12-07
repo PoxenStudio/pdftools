@@ -6,14 +6,14 @@ import httpx
 import pytest
 from PIL import Image
 
-from ocr_to_epub.engines import build_engine_chain
-from ocr_to_epub.engines.base import PageArtifact, PageInput
-from ocr_to_epub.engines.deepseek_ocr_engine import DeepSeekConfig, DeepSeekOCREngine
-from ocr_to_epub.engines.openai_engine import OpenAIConfig, OpenAIEngine
-from ocr_to_epub.errors import AllPagesFailed, EngineUnavailable
-from ocr_to_epub.service import pipeline
-from ocr_to_epub.service.options import ConvertOptions
-from ocr_to_epub.service.pipeline import convert
+from backend.engines import build_engine_chain
+from backend.engines.base import PageArtifact, PageInput
+from backend.engines.deepseek_ocr_engine import DeepSeekConfig, DeepSeekOCREngine
+from backend.engines.openai_engine import OpenAIConfig, OpenAIEngine
+from backend.errors import AllPagesFailed, EngineUnavailable
+from backend.service import pipeline
+from backend.service.options import ConvertOptions
+from backend.service.pipeline import convert
 
 
 def _page_input(tmp_path: Path) -> PageInput:
@@ -97,10 +97,10 @@ def test_build_engine_chain_explicit_remote_needs_permission() -> None:
 
 
 def test_build_engine_chain_auto_with_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
-    from ocr_to_epub.engines.deepseek_ocr_engine import DeepSeekOCREngine
-    from ocr_to_epub.engines.docling_engine import DoclingEngine
-    from ocr_to_epub.engines.mineru_engine import MinerUEngine
-    from ocr_to_epub.engines.openai_engine import OpenAIEngine
+    from backend.engines.deepseek_ocr_engine import DeepSeekOCREngine
+    from backend.engines.docling_engine import DoclingEngine
+    from backend.engines.mineru_engine import MinerUEngine
+    from backend.engines.openai_engine import OpenAIEngine
 
     monkeypatch.setattr(DoclingEngine, "is_available", lambda self: True)
     monkeypatch.setattr(MinerUEngine, "is_available", lambda self: False)

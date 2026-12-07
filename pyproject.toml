@@ -30,13 +30,13 @@ dependencies = [
 dev = ["pytest>=8.4", "pytest-cov>=6"]
 
 [project.scripts]
-pdftools = "ocr_to_epub.cli:main"
+pdftools = "backend.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["ocr_to_epub*"]
+include = ["backend*"]
 
 [tool.setuptools.package-data]
-ocr_to_epub = ["epub/style.css"]
+backend = ["epub/style.css"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

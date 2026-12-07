@@ -3,9 +3,9 @@ from pathlib import Path
 from ebooklib import epub
 from PIL import Image
 
-from ocr_to_epub.epub.builder import build_epub
-from ocr_to_epub.epub.metadata import EpubMetadata
-from ocr_to_epub.postprocess.chapters import Chapter
+from backend.epub.builder import build_epub
+from backend.epub.metadata import EpubMetadata
+from backend.postprocess.chapters import Chapter
 
 
 def test_build_epub_with_chapter_and_image(tmp_path: Path) -> None:

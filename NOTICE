@@ -10,5 +10,5 @@ Copyright (c) PoxenStudio · https://mybooks.top
 - RapidOCR / ONNX Runtime (Apache-2.0 / MIT)：Docling 的 OCR 后端。
 - Python 依赖：FastAPI、uvicorn、EbookLib、markdown-it-py、Pillow、numpy、opencv、httpx 等，遵循各自许可。
 
-模型来源与许可见 `/api/system/models` 与 `ocr_to_epub/models/manifest.py`。
+模型来源与许可见 `/api/system/models` 与 `backend/models/manifest.py`。
 本项目自身以 AGPL-3.0-only 发布，完整文本见 LICENSE。

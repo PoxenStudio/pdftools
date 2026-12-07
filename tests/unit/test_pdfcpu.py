@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from ocr_to_epub.tools.pdfcpu import Pdfcpu
-from ocr_to_epub.tools.spec import ToolValidationError
+from backend.tools.pdfcpu import Pdfcpu
+from backend.tools.spec import ToolValidationError
 
 
 def _client() -> Pdfcpu:
@@ -108,7 +108,7 @@ def test_nonzero_exit_raises(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) ->
         return subprocess.CompletedProcess(args, 1, "", "bad file")
 
     monkeypatch.setattr(subprocess, "run", fake_run)
-    from ocr_to_epub.tools.spec import ToolExecutionError
+    from backend.tools.spec import ToolExecutionError
 
     with pytest.raises(ToolExecutionError):
         _client().merge([tmp_path / "a.pdf"], tmp_path / "out.pdf")

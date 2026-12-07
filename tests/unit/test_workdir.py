@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from ocr_to_epub.workdir import Workdir, build_run_key
+from backend.workdir import Workdir, build_run_key
 
 
 def test_run_key_is_stable_for_same_input(tmp_path: Path) -> None:

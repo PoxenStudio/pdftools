@@ -264,15 +264,15 @@ workdir/<run-key>/
 ## 9. CLI 与配置
 
 ```bash
-python -m ocr_to_epub input.pdf -o output.epub
-python -m ocr_to_epub input.pdf -o output.epub --engine mineru --lang ch
-python -m ocr_to_epub input.pdf -o output.epub --engine openai --allow-remote
-python -m ocr_to_epub models list
-python -m ocr_to_epub models download --mirror modelscope
-python -m ocr_to_epub tools list
-python -m ocr_to_epub tools run merge -i a.pdf -i b.pdf -o merged.pdf
-python -m ocr_to_epub tools run watermark-remove -i in.pdf -o out.pdf --mode region --pages 1-3 --rect 100,100,400,200
-python -m ocr_to_epub serve --host 127.0.0.1 --port 8080 --data-dir ./data
+python -m backend input.pdf -o output.epub
+python -m backend input.pdf -o output.epub --engine mineru --lang ch
+python -m backend input.pdf -o output.epub --engine openai --allow-remote
+python -m backend models list
+python -m backend models download --mirror modelscope
+python -m backend tools list
+python -m backend tools run merge -i a.pdf -i b.pdf -o merged.pdf
+python -m backend tools run watermark-remove -i in.pdf -o out.pdf --mode region --pages 1-3 --rect 100,100,400,200
+python -m backend serve --host 127.0.0.1 --port 8080 --data-dir ./data
 ```
 
 | 参数 | 默认 | 说明 |
@@ -691,9 +691,9 @@ succeeded / partial / failed / canceled ──删除──> 删除产物
 ├── pyproject.toml
 ├── conf/
 │   └── supervisor/
-│       └── ocr_to_epub.conf  # supervisord 保活配置，构建期 COPY 进镜像
+│       └── backend.conf  # supervisord 保活配置，构建期 COPY 进镜像
 ├── Makefile                  # 前端、镜像、多架构构建
-├── ocr_to_epub/
+├── backend/
 │   ├── __init__.py
 │   ├── __main__.py
 │   ├── cli.py                # 参数解析，convert 与 serve 两个子命令
@@ -784,7 +784,7 @@ succeeded / partial / failed / canceled ──删除──> 删除产物
 - 卷：`/data` 统一承载任务、产物、日志和模型。
 - 运行用户默认 uid 1000，可用 `--user` 覆盖，避免 NAS 上写出的文件属主不对。
 - 镜像标签：`org.opencontainers.image.vendor=PoxenStudio`、`org.opencontainers.image.title=PDFTools`、`org.opencontainers.image.url=https://mybooks.top`。
-- 镜像默认命令是 `supervisord -c /etc/supervisord.conf -n`，由 supervisord 保活 `python -m ocr_to_epub serve --host 0.0.0.0 --port 8080 --data-dir /data`；`conf/supervisor/ocr_to_epub.conf` COPY 到 `/etc/supervisor/conf.d/`。暴露 8080；`HEALTHCHECK` 请求 `GET /api/health`。
+- 镜像默认命令是 `supervisord -c /etc/supervisord.conf -n`，由 supervisord 保活 `python -m backend serve --host 0.0.0.0 --port 8080 --data-dir /data`；`conf/supervisor/backend.conf` COPY 到 `/etc/supervisor/conf.d/`。暴露 8080；`HEALTHCHECK` 请求 `GET /api/health`。
 
 ### 组件矩阵
 
@@ -977,9 +977,9 @@ PDF 工具多数是秒级操作；压缩和超大文件合并随页数、图片�
 
 **supervisord 保活**
 
-- 容器 PID 1 用 supervisord，参考 mybooks：只保活 Web 主进程 `python -m ocr_to_epub serve --host 0.0.0.0 --port 8080 --data-dir /data`，`autorestart=true`，崩溃自动拉起。
+- 容器 PID 1 用 supervisord，参考 mybooks：只保活 Web 主进程 `python -m backend serve --host 0.0.0.0 --port 8080 --data-dir /data`，`autorestart=true`，崩溃自动拉起。
 - 转换 worker 和工具 worker 是 service 层的子进程，由 service 自己管理，不进 supervisord，避免双重管理导致状态错乱。
-- 配置放 `conf/supervisor/ocr_to_epub.conf`，构建期 COPY 到 `/etc/supervisor/conf.d/`；容器 CMD 改为 `supervisord -c /etc/supervisord.conf -n`。
+- 配置放 `conf/supervisor/backend.conf`，构建期 COPY 到 `/etc/supervisor/conf.d/`；容器 CMD 改为 `supervisord -c /etc/supervisord.conf -n`。
 - 退出码 130（SIGINT）由主进程正常转发；supervisord 收到 SIGTERM 时先停 Web 进程，worker 随主进程退出。
 
 - 报告 `output.report.json`：
@@ -1223,10 +1223,10 @@ flowchart LR
 ### 18.6 CLI
 
 ```bash
-python -m ocr_to_epub tools list
-python -m ocr_to_epub tools run merge -i a.pdf -i b.pdf -o merged.pdf
-python -m ocr_to_epub tools run watermark-add -i in.pdf -o out.pdf --text DRAFT
-python -m ocr_to_epub tools run watermark-remove -i in.pdf -o out.pdf --mode region --pages 1-3 --rect 100,100,400,200
+python -m backend tools list
+python -m backend tools run merge -i a.pdf -i b.pdf -o merged.pdf
+python -m backend tools run watermark-add -i in.pdf -o out.pdf --text DRAFT
+python -m backend tools run watermark-remove -i in.pdf -o out.pdf --mode region --pages 1-3 --rect 100,100,400,200
 ```
 
 ### 18.7 构建与依赖

@@ -4,7 +4,7 @@ from pathlib import Path
 import fitz
 from fastapi.testclient import TestClient
 
-from ocr_to_epub.api.app import create_app
+from backend.api.app import create_app
 
 TERMINAL = {"succeeded", "failed", "canceled"}
 

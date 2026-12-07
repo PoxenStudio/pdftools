@@ -1,6 +1,6 @@
 import pytest
 
-from ocr_to_epub.tools.spec import (
+from backend.tools.spec import (
     TOOL_SPECS,
     ToolValidationError,
     page_selection,

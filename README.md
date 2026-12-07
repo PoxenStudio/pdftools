@@ -66,7 +66,7 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 
 make web
-python -m ocr_to_epub serve --host 127.0.0.1 --port 8080 --data-dir ./data
+python -m backend serve --host 127.0.0.1 --port 8080 --data-dir ./data
 ```
 
 本地转换需要 Docling 或 MinerU 及其模型。推荐直接使用 Docker 镜像；如需本地安装，可分别创建独立 venv：
@@ -199,7 +199,7 @@ WebUI 配置保存在数据目录的 `settings.json`，优先级为 `settings.js
 ## 目录结构
 
 ```text
-ocr_to_epub/
+backend/
   api/          FastAPI 路由、任务队列、工具任务
   engines/      Docling、MinerU、OpenAI、DeepSeek OCR 适配
   pdf/          打开、渲染与图像预处理

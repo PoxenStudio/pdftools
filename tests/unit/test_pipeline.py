@@ -2,8 +2,8 @@ from pathlib import Path
 
 import fitz
 
-from ocr_to_epub.service.options import ConvertOptions
-from ocr_to_epub.service.pipeline import convert
+from backend.service.options import ConvertOptions
+from backend.service.pipeline import convert
 
 
 def _text_pdf(path: Path) -> None:

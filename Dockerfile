@@ -73,17 +73,17 @@ LABEL org.opencontainers.image.vendor="PoxenStudio" \
 WORKDIR /app
 COPY pyproject.toml /app/pyproject.toml
 COPY docs/PDF2EPUB_Design.md /app/docs/PDF2EPUB_Design.md
-COPY ocr_to_epub /app/ocr_to_epub
+COPY backend /app/backend
 RUN --mount=type=bind,from=wheel-cache,source=/wheels,target=/wheels \
     sh /usr/local/bin/pip-install pip . \
     && mkdir -p /opt/models \
     && if [ "$PREFETCH_MODELS" = "1" ]; then \
-        python -m ocr_to_epub models download --mirror "$MODEL_MIRROR" --model-dir /opt/models; \
+        python -m backend models download --mirror "$MODEL_MIRROR" --model-dir /opt/models; \
     fi
 COPY --from=web-builder /app/web/dist /app/web/dist
 COPY --from=docling-venv /opt/venv/docling /opt/venv/docling
 COPY --from=mineru-venv /opt/venv/mineru /opt/venv/mineru
-COPY conf/supervisor/ocr_to_epub.conf /etc/supervisor/conf.d/ocr_to_epub.conf
+COPY conf/supervisor/backend.conf /etc/supervisor/conf.d/backend.conf
 COPY docker/entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 COPY NOTICE LICENSE /app/
 RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh \
