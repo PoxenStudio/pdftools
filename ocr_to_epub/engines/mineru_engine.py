@@ -10,7 +10,12 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
-from ocr_to_epub.engines.base import PageArtifact, PageInput, count_markdown
+from ocr_to_epub.engines.base import (
+    PageArtifact,
+    PageInput,
+    activate_engine_venv,
+    count_markdown,
+)
 from ocr_to_epub.errors import EngineUnavailable
 
 LOGGER = logging.getLogger(__name__)
@@ -35,9 +40,11 @@ class MinerUEngine:
         return _package_version()
 
     def is_available(self) -> bool:
+        activate_engine_venv("MINERU_VENV", "/opt/venv/mineru")
         return importlib.util.find_spec("mineru") is not None or shutil.which("mineru") is not None
 
     def convert(self, page: PageInput) -> PageArtifact:
+        activate_engine_venv("MINERU_VENV", "/opt/venv/mineru")
         if not self.is_available():
             raise EngineUnavailable("mineru is not installed")
         started = time.monotonic()

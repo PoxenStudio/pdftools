@@ -142,6 +142,11 @@ class DownloadManager:
         )
         return dict(record)
 
+    async def wait(self, download_id: str) -> dict[str, Any]:
+        if self._task is not None:
+            await self._task
+        return self.status(download_id)
+
     def status(self, download_id: str) -> dict[str, Any]:
         record = self._records.get(download_id)
         if record is None:

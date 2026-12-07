@@ -1,7 +1,21 @@
+import os
 import re
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
+
+
+def activate_engine_venv(env_var: str, default: str) -> None:
+    root = Path(os.environ.get(env_var, default)).expanduser()
+    if not root.is_dir():
+        return
+    for site in root.glob("lib/python*/site-packages"):
+        if str(site) not in sys.path:
+            sys.path.insert(0, str(site))
+    bin_dir = str(root / "bin")
+    if bin_dir not in os.environ.get("PATH", "").split(os.pathsep):
+        os.environ["PATH"] = bin_dir + os.pathsep + os.environ.get("PATH", "")
 
 
 def count_markdown(markdown: str) -> tuple[int, int]:

@@ -59,10 +59,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     models_parser = subparsers.add_parser("models", help="模型管理")
     models_sub = models_parser.add_subparsers(dest="models_command")
-    models_sub.add_parser("list")
+    list_parser = models_sub.add_parser("list")
+    list_parser.add_argument("--model-dir", type=Path, default=None)
     download_parser = models_sub.add_parser("download")
     download_parser.add_argument("--mirror", default="auto")
-    models_parser.set_defaults(handler=_handle_not_implemented)
+    download_parser.add_argument("--mirror-url", default="")
+    download_parser.add_argument("--model-dir", type=Path, default=None)
+    download_parser.add_argument("--model", dest="models", action="append")
+    models_parser.set_defaults(handler=_handle_models)
 
     tools_parser = subparsers.add_parser("tools", help="PDF 工具")
     tools_sub = tools_parser.add_subparsers(dest="tools_command")
@@ -153,6 +157,42 @@ def _handle_serve(args: argparse.Namespace) -> int:
     app = create_app(data_dir, queue_size=args.queue_size)
     LOGGER.info("serve_start host=%s port=%s data_dir=%s", args.host, args.port, data_dir)
     uvicorn.run(app, host=args.host, port=args.port, log_config=None, access_log=False)
+    return 0
+
+
+def _handle_models(args: argparse.Namespace) -> int:
+    import asyncio
+
+    from ocr_to_epub.api.settings import SettingsManager
+    from ocr_to_epub.api.store import DataStore
+    from ocr_to_epub.models.downloader import DownloadManager
+    from ocr_to_epub.models.manifest import MODELS, installed
+
+    setup_logging("INFO", console=True)
+    if args.models_command == "list":
+        model_dir = (args.model_dir or load_runtime_config().model_dir).expanduser()
+        for entry in MODELS:
+            state = "已安装" if installed(model_dir, entry) else "未安装"
+            print(f"{entry.id}\t{entry.engine}\t{entry.size / 1024 / 1024:.1f}MB\t{state}")
+        return 0
+    if args.models_command != "download":
+        raise UsageError("请使用 models list 或 models download")
+    model_dir = (args.model_dir or load_runtime_config().model_dir).expanduser()
+    selected = args.models or [entry.id for entry in MODELS]
+    store = DataStore(model_dir)
+    manager = DownloadManager(SettingsManager(store), store, model_dir=model_dir)
+
+    async def download() -> dict:
+        record = manager.start(selected, args.mirror, args.mirror_url)
+        return await manager.wait(record["id"])
+
+    try:
+        result = asyncio.run(download())
+    except Exception as exc:
+        raise AppError(str(exc)) from exc
+    if result["status"] != "completed":
+        raise AppError(result.get("error") or f"模型下载失败: {result['status']}")
+    print(f"models={','.join(result['models'])} status=completed dir={model_dir}")
     return 0
 
 

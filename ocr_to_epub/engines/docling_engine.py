@@ -3,7 +3,12 @@ import time
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
-from ocr_to_epub.engines.base import PageArtifact, PageInput, count_markdown
+from ocr_to_epub.engines.base import (
+    PageArtifact,
+    PageInput,
+    activate_engine_venv,
+    count_markdown,
+)
 from ocr_to_epub.errors import EngineUnavailable
 
 
@@ -22,9 +27,11 @@ class DoclingEngine:
         return _package_version()
 
     def is_available(self) -> bool:
+        activate_engine_venv("DOCLING_VENV", "/opt/venv/docling")
         return importlib.util.find_spec("docling") is not None
 
     def _build_converter(self):
+        activate_engine_venv("DOCLING_VENV", "/opt/venv/docling")
         from docling.datamodel.base_models import InputFormat
         from docling.datamodel.pipeline_options import PdfPipelineOptions, TableFormerMode
         from docling.document_converter import DocumentConverter, PdfFormatOption

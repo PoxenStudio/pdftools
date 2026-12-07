@@ -4,6 +4,7 @@ from pathlib import Path
 
 import fitz
 import pytest
+import xxhash
 from PIL import Image
 
 from ocr_to_epub.tools.context import RunContext
@@ -109,6 +110,38 @@ def test_watermark_analyze_and_remove_keyword(tmp_path: Path) -> None:
         assert "page 1" in document[0].get_text("text")
     finally:
         document.close()
+
+
+def test_annotation_is_removed_without_touching_source(tmp_path: Path) -> None:
+    source = tmp_path / "annotated.pdf"
+    document = fitz.open()
+    page = document.new_page()
+    page.insert_text((72, 72), "body", fontsize=20)
+    page.add_freetext_annot(fitz.Rect(50, 100, 240, 150), "MARK")
+    document.save(source)
+    document.close()
+    before = xxhash.xxh3_64(source.read_bytes()).hexdigest()
+
+    ctx = _context(tmp_path)
+    analysis_path = tmp_path / "analysis.json"
+    run_tool("watermark-analyze", [source], analysis_path, {}, ctx)
+    analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+    annotations = [
+        candidate
+        for page_data in analysis["pages"]
+        for candidate in page_data["candidates"]
+        if candidate["type"] == "annotation"
+    ]
+    assert annotations
+
+    output = tmp_path / "clean.pdf"
+    run_tool("watermark-remove", [source], output, {"confirm_authorized": True}, ctx)
+    cleaned = fitz.open(output)
+    try:
+        assert not list(cleaned[0].annots() or [])
+    finally:
+        cleaned.close()
+    assert xxhash.xxh3_64(source.read_bytes()).hexdigest() == before
 
 
 def test_encrypted_pdf_is_rejected(tmp_path: Path) -> None:
