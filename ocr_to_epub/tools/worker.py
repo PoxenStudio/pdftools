@@ -82,7 +82,7 @@ def run(task_dir: Path) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="ocr-to-epub-tool-worker")
+    parser = argparse.ArgumentParser(prog="pdftools-tool-worker")
     parser.add_argument("--task-dir", type=Path, required=True)
     args = parser.parse_args(list(sys.argv[1:] if argv is None else argv))
     return run(args.task_dir.expanduser().resolve())

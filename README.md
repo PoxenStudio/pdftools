@@ -1,0 +1,251 @@
+# PDFTools
+
+把扫描 PDF 转成可读、可搜索的 EPUB3，同时提供一组常用 PDF 工具和内置 WebUI。
+
+产品主页：https://mybooks.top
+
+## 功能
+
+- PDF 文字层检测：文字层可用时直接抽取，否则按图像页 OCR。
+- 三个本地/远程识别引擎：Docling、MinerU、OpenAI 兼容接口，另支持 DeepSeek OCR。
+- 页面渲染、灰度/去噪/去斜预处理，页眉页脚与页码剔除，段落合并。
+- 标题识别与章节切分，生成 EPUB3 的 nav 和 ncx，支持封面、元数据和目录层级。
+- 表格转 HTML 表格，插图按阅读顺序提取并打包。
+- 页级报告、失败页清单、断点续跑和单页重试。
+- 内嵌 WebUI：上传、任务队列、页级进度、中间稿预览、EPUB 下载、系统诊断。
+- 模型自动下载，支持 ModelScope、HF 镜像、Hugging Face 和自定义源。
+- 16 个 PDF 工具：合并、拆分、旋转、压缩、加解密、水印增删、页码、元数据、文本/图片提取、格式转换等。
+- 单个 Docker 镜像同时支持 linux/amd64 与 linux/arm64。
+
+## 快速开始
+
+### Docker
+
+```bash
+make docker
+
+mkdir -p data
+docker run -d --name pdftools -p 8080:8080 \
+  -v "$PWD/data:/data" \
+  poxenstudio/pdftools:latest
+```
+
+也可以保存为 `compose.yaml`，用 Compose 启动：
+
+```yaml
+services:
+  pdftools:
+    image: poxenstudio/pdftools:latest
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
+```
+
+```bash
+docker compose up -d
+```
+
+启动后打开 http://127.0.0.1:8080 。任务和产物、日志、模型统一保存在 `/data` 下：日志在 `/data/logs`，模型在 `/data/models`；`/data` 需要可写才能自动下载模型。镜像内已经预装 Docling、MinerU、pdfcpu 和前端资源。
+
+也可以在容器里直接跑命令：
+
+```bash
+docker run --rm -v "$PWD:/work" -v "$PWD/data/models:/data/models" \
+  poxenstudio/pdftools:latest pdftools convert /work/book.pdf -o /work/book.epub
+```
+
+### 本地运行
+
+要求 Python 3.12+。前端构建需要 Node 20，PDF 工具需要 pdfcpu。
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+
+make web
+python -m ocr_to_epub serve --host 127.0.0.1 --port 8080 --data-dir ./data
+```
+
+本地转换需要 Docling 或 MinerU 及其模型。推荐直接使用 Docker 镜像；如需本地安装，可分别创建独立 venv：
+
+```bash
+python3.12 -m venv /opt/venv/docling
+/opt/venv/docling/bin/pip install -r requirements-docling.txt
+
+python3.12 -m venv /opt/venv/mineru
+/opt/venv/mineru/bin/pip install -r requirements-mineru.txt
+```
+
+代码默认从 `/opt/venv/docling`、`/opt/venv/mineru` 加载引擎，可用 `DOCLING_VENV`、`MINERU_VENV` 指向其他路径。pdfcpu 可以放到 `/usr/local/bin/pdfcpu`，或用 `PDFCPU_BIN` 指定。
+
+## CLI
+
+不写子命令时默认执行 `convert`。
+
+```bash
+# 转换
+pdftools book.pdf -o book.epub
+pdftools convert book.pdf --engine mineru --lang zh
+pdftools convert book.pdf --engine openai --allow-remote
+
+# 模型管理
+pdftools models list
+pdftools models download --mirror modelscope
+
+# PDF 工具
+pdftools tools list
+pdftools tools run merge -i a.pdf -i b.pdf -o merged.pdf
+pdftools tools run watermark-add -i in.pdf -o out.pdf --text DRAFT
+pdftools tools run watermark-remove -i in.pdf -o out.pdf \
+  --mode region --pages 1-3 --rect 100,100,400,200 --confirm-authorized
+
+# WebUI
+pdftools serve --host 127.0.0.1 --port 8080 --data-dir ./data
+```
+
+常用 `convert` 参数：
+
+| 参数 | 默认 | 说明 |
+| --- | --- | --- |
+| `input` | 必填 | 输入 PDF |
+| `-o, --output` | 同名 `.epub` | 输出路径 |
+| `--engine` | `auto` | `auto` / `docling` / `mineru` / `openai` / `deepseek-ocr` |
+| `--fallback` | 关 | 开启逐页引擎降级 |
+| `--allow-remote` | 关 | 允许把页面图发给远程接口 |
+| `--dpi` | 250 | 渲染分辨率，远程引擎会降到 150 |
+| `--lang` | `zh` | EPUB 语言，同时传给 OCR |
+| `--toc-depth` | 2 | 目录层级 |
+| `--title` / `--author` / `--publisher` / `--date` / `--description` | 从 PDF 提取 | 覆盖自动提取的元数据 |
+| `--cover` | 首页图 | 封面图路径 |
+| `--jobs` | 1 | 并发页数，本地引擎建议保持 1 |
+| `--model-dir` | `/models` | 模型根目录 |
+| `--no-auto-download-models` | 关 | 关闭模型自动下载 |
+| `--model-mirror` | `auto` | `auto` / `modelscope` / `hf-mirror` / `huggingface` / `custom` |
+| `--workdir` | 临时目录 | 中间产物目录 |
+| `--keep-workdir` | 关 | 保留中间产物 |
+| `--no-resume` | 关 | 关闭断点续跑 |
+| `--report` | `output.report.json` | 质检报告路径 |
+| `--max-pages` | 0 | 只处理前 N 页 |
+| `--no-images` / `--no-tables` | 关 | 排障用，关闭插图或表格 |
+| `--chapter-split` | `auto` | `auto` / `heading` / `regex` / `fixed` |
+| `--page-header-footer` | `auto` | `auto` / `strip` / `keep` |
+
+退出码：`0` 成功，`2` 参数错误，`3` 没有可用引擎，`4` 全部页面失败，`5` EPUB 写出或自检失败，`6` 部分页面失败但已产出 EPUB，`7` PDF 工具失败，`130` 用户中断。
+
+## WebUI
+
+WebUI 和 CLI 共用同一套转换流程，页面包括：
+
+- 新建任务：上传 PDF，选择引擎和参数。
+- 任务列表与详情：页级进度、失败页、日志、中间稿预览、报告和 EPUB 下载。
+- PDF 工具：工具目录、表单、水印分析、处理结果预览与下载。
+- 系统：硬件与引擎状态、模型下载、运行时配置。
+
+默认按单用户、无鉴权设计。CLI 只监听 `127.0.0.1`；容器内监听 `0.0.0.0`。暴露到不可信网络前需要加反向代理和认证。
+
+## PDF 工具
+
+| 工具 | 引擎 | 说明 |
+| --- | --- | --- |
+| `merge` | pdfcpu | 按顺序合并多个 PDF |
+| `split` | pdfcpu | 按页码抽取页面 |
+| `rotate` | pdfcpu | 按页或全部旋转 |
+| `compress` | pdfcpu | 优化文件结构与图像 |
+| `encrypt` / `decrypt` | pdfcpu | 设置或移除密码 |
+| `watermark-add` | pdfcpu | 添加文字或图片水印 |
+| `watermark-analyze` | PyMuPDF | 分析注记、图层、重复文字和水印关键词 |
+| `watermark-remove` | pdfcpu + PyMuPDF | 删除注记、隐藏图层，按关键词或区域擦除 |
+| `page-numbers` | pdfcpu | 添加页码 |
+| `metadata` | PyMuPDF | 读取或修改元数据 |
+| `extract-text` | PyMuPDF | 按页导出文字层为 ZIP |
+| `extract-images` | PyMuPDF | 导出内嵌图片为 ZIP |
+| `pdf-to-images` | PyMuPDF | 页面渲染为 PNG/JPEG 并打包 |
+| `images-to-pdf` | PyMuPDF | 多张图片合并为 PDF |
+| `info` | PyMuPDF | 读取页数、版本、加密状态和元数据 |
+
+去水印只做尽力而为：扫描件和拍平水印只能按区域擦除，可能出现色块，不做 AI 修补；处理前必须确认有权处理该文档。
+
+## 配置
+
+WebUI 配置保存在数据目录的 `settings.json`，优先级为 `settings.json` > 环境变量 > 内置默认值。CLI 只读环境变量和命令行。
+
+| 环境变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `OCR_MODEL_DIR` | `/models` | 模型目录 |
+| `OCR_AUTO_DOWNLOAD` | `1` | 模型缺失时自动下载 |
+| `OCR_MODEL_MIRROR` | `auto` | 模型镜像 |
+| `OCR_MODEL_MIRROR_URL` | 空 | `custom` 镜像地址，必须 HTTPS |
+| `OCR_DEFAULT_ENGINE` | `auto` | WebUI 默认引擎 |
+| `OCR_ALLOW_REMOTE` | `0` | WebUI 默认允许远程引擎 |
+| `OPENAI_BASE_URL` | 空 | OpenAI 兼容接口地址 |
+| `OPENAI_API_KEY` | 空 | OpenAI 兼容接口密钥 |
+| `OPENAI_MODEL` | 空 | 模型名 |
+| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | DeepSeek OCR 地址 |
+| `DEEPSEEK_API_KEY` | 空 | DeepSeek OCR 密钥 |
+| `DOCLING_VENV` | `/opt/venv/docling` | Docling 虚拟环境 |
+| `MINERU_VENV` | `/opt/venv/mineru` | MinerU 虚拟环境 |
+| `PDFCPU_BIN` | `/usr/local/bin/pdfcpu` | pdfcpu 路径 |
+| `WEB_MAX_UPLOAD_MB` | `500` | 上传大小上限 |
+| `WEB_JOB_RETENTION_DAYS` | `7` | 任务保留天数 |
+| `OCR_QUEUE_SIZE` | `3` | WebUI 待处理任务上限 |
+| `OCR_LOG_DIR` | 数据目录下 `logs` | 日志目录 |
+| `HF_HUB_OFFLINE` | 镜像内 `1` | 只使用本地模型 |
+
+完全离线运行时设置 `OCR_AUTO_DOWNLOAD=0`、`HF_HUB_OFFLINE=1`，并挂载已准备好的 `/models`。
+
+## 目录结构
+
+```text
+ocr_to_epub/
+  api/          FastAPI 路由、任务队列、工具任务
+  engines/      Docling、MinerU、OpenAI、DeepSeek OCR 适配
+  pdf/          打开、渲染与图像预处理
+  postprocess/  页眉页脚、段落、章节切分
+  epub/         EPUB3 组装与元数据
+  tools/        pdfcpu 与 PyMuPDF 工具、子进程 worker
+  service/      转换流水线与参数
+  models/       模型清单与下载
+web/            Vue 3 + Vuetify 前端
+tests/          pytest 单元与 API 测试
+conf/           supervisord 配置
+docker/         容器入口脚本
+```
+
+## 构建镜像
+
+```bash
+make docker          # 构建当前架构镜像
+make setup-multiarch # 安装 binfmt 并创建 buildx builder
+make build-multiarch # 构建 amd64/arm64 并推送
+make push            # 推送 latest 和当前分支标签
+```
+
+构建参数可在命令行覆盖，例如：
+
+```bash
+make docker REGISTRY=docker.io PDFCPU_VERSION=v0.16.4 PREFETCH_MODELS=1
+```
+
+`PREFETCH_MODELS=1` 会在构建期把模型下载到 `/opt/models`，运行时通过入口脚本软链到 `/data/models`。
+
+## 开发与测试
+
+```bash
+pytest
+cd web && npm test
+```
+
+前端构建：
+
+```bash
+cd web
+npm ci
+npm run build
+```
+
+## 许可
+
+本项目以 AGPL-3.0-only 发布，完整文本见 [LICENSE](LICENSE)。镜像内第三方组件的来源与许可见 [NOTICE](NOTICE)。

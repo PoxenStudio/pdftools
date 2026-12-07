@@ -18,7 +18,7 @@ SUBCOMMANDS = {"convert", "models", "tools", "serve"}
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="ocr-to-epub", description="MyBooks PDF 转 EPUB 与 PDF 工具箱")
+    parser = argparse.ArgumentParser(prog="pdftools", description="PDFTools：PDF 转 EPUB 与 PDF 工具箱")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     subparsers = parser.add_subparsers(dest="command")
 

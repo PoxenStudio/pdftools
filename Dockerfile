@@ -62,7 +62,7 @@ ENV PYTHONUNBUFFERED=1 \
     MINERU_VENV=/opt/venv/mineru \
     PYTHONPATH=/app
 LABEL org.opencontainers.image.vendor="PoxenStudio" \
-      org.opencontainers.image.title="MyBooks PDF2EPUB" \
+      org.opencontainers.image.title="PDFTools" \
       org.opencontainers.image.url="https://mybooks.top" \
       org.opencontainers.image.source="https://mybooks.top"
 WORKDIR /app

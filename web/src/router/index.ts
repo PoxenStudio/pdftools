@@ -60,7 +60,7 @@ const router = createRouter({
 
 router.afterEach((to) => {
   const title = typeof to.meta.title === 'string' ? to.meta.title : ''
-  document.title = title ? `${title} · MyBooks PDF2EPUB` : 'MyBooks PDF2EPUB'
+  document.title = title ? `${title} · PDFTools` : 'PDFTools'
 })
 
 export default router

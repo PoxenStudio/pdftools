@@ -54,7 +54,7 @@ def create_app(data_dir: Path, queue_size: int | None = None) -> FastAPI:
             await tools.stop()
             await manager.stop()
 
-    app = FastAPI(title="MyBooks PDF2EPUB", version=__version__, lifespan=lifespan)
+    app = FastAPI(title="PDFTools", version=__version__, lifespan=lifespan)
     app.state.manager = manager
     app.state.tools = tools
     app.state.store = store

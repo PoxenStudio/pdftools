@@ -39,7 +39,7 @@ class ConvertResult:
 def _workdir_root(options: ConvertOptions) -> tuple[Path, bool]:
     if options.workdir is not None:
         return options.workdir, False
-    return Path(tempfile.mkdtemp(prefix="pdf2epub-")), True
+    return Path(tempfile.mkdtemp(prefix="pdftools-")), True
 
 
 def _preprocess_options() -> PreprocessOptions:

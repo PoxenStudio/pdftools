@@ -3,9 +3,9 @@ requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "ocr-to-epub"
+name = "pdftools"
 version = "0.1.0"
-description = "MyBooks PDF to EPUB converter and PDF toolbox"
+description = "PDFTools: PDF conversion and toolbox"
 readme = "docs/PDF2EPUB_Design.md"
 requires-python = ">=3.12"
 license = {text = "AGPL-3.0-only"}
@@ -30,7 +30,7 @@ dependencies = [
 dev = ["pytest>=8.4", "pytest-cov>=6"]
 
 [project.scripts]
-ocr-to-epub = "ocr_to_epub.cli:main"
+pdftools = "ocr_to_epub.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["ocr_to_epub*"]

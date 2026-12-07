@@ -130,7 +130,7 @@ def run(job_dir: Path) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="ocr-to-epub-worker")
+    parser = argparse.ArgumentParser(prog="pdftools-worker")
     parser.add_argument("--job-dir", type=Path, required=True)
     args = parser.parse_args(list(sys.argv[1:] if argv is None else argv))
     return run(args.job_dir.expanduser().resolve())

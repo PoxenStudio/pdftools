@@ -1,6 +1,6 @@
-# PDF 转 EPUB 与 PDF 工具箱设计
+# PDFTools：PDF 转 EPUB 与 PDF 工具箱设计
 
-> 产品标识：MyBooks · PoxenStudio · https://mybooks.top
+> 产品标识：PDFTools · PoxenStudio · https://mybooks.top
 > 形态：独立 Docker 镜像，CLI 与内嵌 WebUI 两种入口
 > 状态：设计评审中（v1.2，补充 PDF 工具箱）
 
@@ -760,7 +760,7 @@ succeeded / partial / failed / canceled ──删除──> 删除产物
 
 | 镜像 | 内容 | 预估体积 | 适用 |
 | --- | --- | --- | --- |
-| `poxenstudio/pdf2epub:latest` | Docling + MinerU + CPU PyTorch + RapidOCR + ONNX Runtime + pdfcpu + WebUI + 预置模型 | 4~6GB | x86/arm 通用 |
+| `poxenstudio/pdftools:latest` | Docling + MinerU + CPU PyTorch + RapidOCR + ONNX Runtime + pdfcpu + WebUI + 预置模型 | 4~6GB | x86/arm 通用 |
 
 要点：
 
@@ -783,7 +783,7 @@ succeeded / partial / failed / canceled ──删除──> 删除产物
 - 容器内以 `/data` 为唯一数据根目录：日志在 `/data/logs`，模型在 `/data/models`；需要可写才能自动下载模型，只读挂载时只能使用预置模型。
 - 卷：`/data` 统一承载任务、产物、日志和模型。
 - 运行用户默认 uid 1000，可用 `--user` 覆盖，避免 NAS 上写出的文件属主不对。
-- 镜像标签：`org.opencontainers.image.vendor=PoxenStudio`、`org.opencontainers.image.title=MyBooks PDF2EPUB`、`org.opencontainers.image.url=https://mybooks.top`。
+- 镜像标签：`org.opencontainers.image.vendor=PoxenStudio`、`org.opencontainers.image.title=PDFTools`、`org.opencontainers.image.url=https://mybooks.top`。
 - 镜像默认命令是 `supervisord -c /etc/supervisord.conf -n`，由 supervisord 保活 `python -m ocr_to_epub serve --host 0.0.0.0 --port 8080 --data-dir /data`；`conf/supervisor/ocr_to_epub.conf` COPY 到 `/etc/supervisor/conf.d/`。暴露 8080；`HEALTHCHECK` 请求 `GET /api/health`。
 
 ### 组件矩阵
@@ -858,7 +858,7 @@ succeeded / partial / failed / canceled ──删除──> 删除产物
 ```make
 BUILDER := shukubuilder
 VER := $(shell git branch --show-current | tr '/' '-')
-IMAGE := poxenstudio/pdf2epub
+IMAGE := poxenstudio/pdftools
 PDFCPU_VERSION ?= v0.16.4
 PDFCPU_BASE_URL ?=
 
@@ -881,10 +881,10 @@ docker buildx build --pull --platform=linux/amd64,linux/arm64 \
 WebUI 启动方式：
 
 ```bash
-docker run -d --name pdf2epub \
+docker run -d --name pdftools \
   -p 8080:8080 \
-  -v /volume1/pdf2epub:/data \
-  poxenstudio/pdf2epub:latest
+  -v /volume1/pdftools:/data \
+  poxenstudio/pdftools:latest
 ```
 
 浏览器打开 `http://<NAS地址>:8080`。默认无鉴权，只应在可信内网暴露。
@@ -895,7 +895,7 @@ CLI 用法不变，覆盖镜像命令即可：
 docker run --rm \
   -v /volume1/books:/data/in:ro \
   -v /volume1/epub:/data/out \
-  poxenstudio/pdf2epub:latest \
+  poxenstudio/pdftools:latest \
   /data/in/book.pdf -o /data/out/book.epub
 ```
 
@@ -906,7 +906,7 @@ docker run --rm --network host \
   -e OPENAI_BASE_URL=http://192.168.1.10:8000/v1 \
   -e OPENAI_API_KEY=sk-xxx \
   -v /volume1/books:/data/in:ro -v /volume1/epub:/data/out \
-  poxenstudio/pdf2epub:latest \
+  poxenstudio/pdftools:latest \
   /data/in/book.pdf -o /data/out/book.epub --engine openai --allow-remote
 ```
 
@@ -977,7 +977,7 @@ PDF 工具多数是秒级操作；压缩和超大文件合并随页数、图片�
 
 **supervisord 保活**
 
-- 容器 PID 1 用 supervisord，参考 mybooks：只保活 Web 主进程 `python -m ocr_to_epub serve --host 0.0.0.0 --port 8080 --data-dir /data/out`，`autorestart=true`，崩溃自动拉起。
+- 容器 PID 1 用 supervisord，参考 mybooks：只保活 Web 主进程 `python -m ocr_to_epub serve --host 0.0.0.0 --port 8080 --data-dir /data`，`autorestart=true`，崩溃自动拉起。
 - 转换 worker 和工具 worker 是 service 层的子进程，由 service 自己管理，不进 supervisord，避免双重管理导致状态错乱。
 - 配置放 `conf/supervisor/ocr_to_epub.conf`，构建期 COPY 到 `/etc/supervisor/conf.d/`；容器 CMD 改为 `supervisord -c /etc/supervisord.conf -n`。
 - 退出码 130（SIGINT）由主进程正常转发；supervisord 收到 SIGTERM 时先停 Web 进程，worker 随主进程退出。

@@ -5,7 +5,7 @@ ifeq ($(VER),)
 VER := dev
 endif
 
-IMAGE ?= poxenstudio/pdf2epub
+IMAGE ?= poxenstudio/pdftools
 BUILDER := shukubuilder
 ARCH := $(shell uname -m)
 PLATFORM ?= linux/$(shell if [ "$(ARCH)" = "x86_64" ]; then echo "amd64"; elif [ "$(ARCH)" = "aarch64" ] || [ "$(ARCH)" = "arm64" ]; then echo "arm64"; else echo "amd64"; fi)
