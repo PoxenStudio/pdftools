@@ -6,12 +6,16 @@ import '@mdi/font/css/materialdesignicons.css'
 
 import App from './App.vue'
 import router from './router'
+import { applyDocumentTheme, readStoredTheme } from './theme'
 import './styles/tokens.css'
 import './styles/base.css'
 
+const initialTheme = readStoredTheme()
+applyDocumentTheme(initialTheme)
+
 const vuetify = createVuetify({
   theme: {
-    defaultTheme: 'mybooks',
+    defaultTheme: initialTheme,
     themes: {
       mybooks: {
         dark: false,
@@ -27,6 +31,24 @@ const vuetify = createVuetify({
           info: '#0075de',
           'on-primary': '#ffffff',
           'on-surface': '#1a1a1a',
+        },
+      },
+      mybooksDark: {
+        dark: true,
+        colors: {
+          background: '#121211',
+          surface: '#1c1c1b',
+          'surface-variant': '#282725',
+          primary: '#8b7cf6',
+          'primary-darken-1': '#7364e8',
+          secondary: '#b8b4aa',
+          success: '#4ade80',
+          warning: '#fbbf24',
+          error: '#f87171',
+          info: '#60a5fa',
+          'on-primary': '#ffffff',
+          'on-background': '#f2f1ee',
+          'on-surface': '#f2f1ee',
         },
       },
     },

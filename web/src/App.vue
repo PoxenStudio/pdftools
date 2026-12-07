@@ -1,11 +1,23 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { useDisplay } from 'vuetify'
+import { useDisplay, useTheme } from 'vuetify'
 
 import ToastHost from '@/components/business/ToastHost.vue'
+import { applyDocumentTheme, type ThemeName } from '@/theme'
 
 const display = useDisplay()
+const theme = useTheme()
 const route = useRoute()
+
+const isDark = computed(() => theme.global.current.value.dark)
+const themeLabel = computed(() => (isDark.value ? '切换到浅色模式' : '切换到深色模式'))
+
+function toggleTheme(): void {
+  const next: ThemeName = isDark.value ? 'mybooks' : 'mybooksDark'
+  theme.global.name.value = next
+  applyDocumentTheme(next)
+}
 
 const navItems = [
   { label: '工作台', to: '/', matches: (path: string) => path === '/' || path.startsWith('/workspace') },
@@ -61,6 +73,14 @@ function isActive(matches: (path: string) => boolean): boolean {
           />
         </v-list>
       </v-menu>
+      <v-btn
+        class="app-nav__theme"
+        :icon="isDark ? 'mdi-weather-sunny' : 'mdi-weather-night'"
+        variant="text"
+        :aria-label="themeLabel"
+        :title="themeLabel"
+        @click="toggleTheme"
+      />
     </v-app-bar>
     <v-main class="app-main">
       <router-view />
@@ -96,6 +116,11 @@ function isActive(matches: (path: string) => boolean): boolean {
 .app-nav__link--active {
   color: var(--at-text-primary);
   font-weight: 600;
+}
+
+.app-nav__theme {
+  margin-left: var(--at-space-1);
+  color: var(--at-text-secondary);
 }
 
 .app-main {

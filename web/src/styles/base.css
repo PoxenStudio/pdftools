@@ -110,7 +110,7 @@ button {
 .at-pill--active {
   background: var(--at-text-primary);
   border-color: var(--at-text-primary);
-  color: var(--at-text-on-dark);
+  color: var(--at-bg-page);
 }
 
 .at-stat-grid {
