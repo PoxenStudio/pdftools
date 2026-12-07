@@ -11,7 +11,10 @@ ARCH := $(shell uname -m)
 PLATFORM ?= linux/$(shell if [ "$(ARCH)" = "x86_64" ]; then echo "amd64"; elif [ "$(ARCH)" = "aarch64" ] || [ "$(ARCH)" = "arm64" ]; then echo "arm64"; else echo "amd64"; fi)
 PDFCPU_VERSION ?= v0.16.4
 PDFCPU_BASE_URL ?=
-BUILD_ARGS := --build-arg BUILD_COUNTRY=CN --build-arg GIT_VERSION=$(VER) --build-arg PDFCPU_VERSION=$(PDFCPU_VERSION) --build-arg PDFCPU_BASE_URL=$(PDFCPU_BASE_URL)
+PREFETCH_MODELS ?= 0
+MODEL_MIRROR ?= modelscope
+BUILD_COUNTRY ?= CN
+BUILD_ARGS := --build-arg BUILD_COUNTRY=$(BUILD_COUNTRY) --build-arg GIT_VERSION=$(VER) --build-arg PDFCPU_VERSION=$(PDFCPU_VERSION) --build-arg PDFCPU_BASE_URL=$(PDFCPU_BASE_URL) --build-arg PREFETCH_MODELS=$(PREFETCH_MODELS) --build-arg MODEL_MIRROR=$(MODEL_MIRROR)
 
 all: docker
 

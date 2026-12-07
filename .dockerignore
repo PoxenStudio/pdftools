@@ -1,0 +1,17 @@
+.git
+.github
+.gitignore
+.DS_Store
+.idea
+.vscode
+.pytest_cache
+.screenshots
+artifacts
+data
+plan
+tests
+web/node_modules
+web/dist
+**/__pycache__
+**/*.pyc
+*.log
