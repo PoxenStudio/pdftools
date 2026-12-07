@@ -77,54 +77,51 @@ class Pdfcpu:
     def merge(self, inputs: list[Path], output: Path) -> None:
         self.run(["merge", str(output), *(str(item) for item in inputs)])
 
-    def collect(self, source: Path, output: Path, pages: str | None) -> None:
-        args = ["collect"]
-        if pages:
-            args.extend(["-pages", pages])
-        self.run([*args, str(source), str(output)])
+    def collect(self, source: Path, output: Path, pages: str) -> None:
+        self.run(["collect", "-p", pages, str(source), str(output)])
 
     def rotate(self, source: Path, output: Path, angle: str, pages: str | None) -> None:
         args = ["rotate"]
         if pages:
-            args.extend(["-pages", pages])
+            args.extend(["-p", pages])
         self.run([*args, str(source), angle, str(output)])
 
     def optimize(self, source: Path, output: Path, mode: str) -> None:
-        self.run(["optimize", "-mode", mode, str(source), str(output)])
+        # pdfcpu 当前版本不区分优化模式，mode 仅作为任务参数记录
+        self.run(["optimize", str(source), str(output)])
 
     def encrypt(self, source: Path, output: Path, user: str, owner: str) -> None:
-        self.run(["encrypt", "-upw", user, "-opw", owner or user, str(source), str(output)])
+        self.run(["encrypt", "--upw", user, "--opw", owner or user, str(source), str(output)])
 
     def decrypt(self, source: Path, output: Path, password: str) -> None:
-        self.run(["decrypt", "-upw", password, str(source), str(output)])
+        self.run(["decrypt", "--upw", password, str(source), str(output)])
 
     def add_text_watermark(
         self,
         source: Path,
         output: Path,
         text: str,
-        pages: str | None,
+        pages: list[int] | None,
+        total: int,
+        workdir: Path,
         position: str,
         opacity: float,
         rotation: float,
         font_size: int,
     ) -> None:
         try:
-            self.run(
-                [
-                    "watermark",
-                    "add",
-                    *(("-pages", pages) if pages else ()),
-                    "-mode",
-                    "text",
-                    "-points",
-                    str(font_size),
-                    "--",
-                    text,
-                    _watermark_description(position, opacity, rotation),
-                    str(source),
-                    str(output),
-                ]
+            self._apply_watermark(
+                source,
+                output,
+                text,
+                pages,
+                total,
+                workdir,
+                "text",
+                position,
+                opacity,
+                rotation,
+                font_size,
             )
         except ToolExecutionError as exc:
             raise ToolExecutionError(_redact_error(exc)) from exc
@@ -134,62 +131,116 @@ class Pdfcpu:
         source: Path,
         output: Path,
         image: Path,
-        pages: str | None,
+        pages: list[int] | None,
+        total: int,
+        workdir: Path,
         position: str,
         opacity: float,
         rotation: float,
     ) -> None:
-        self.run(
-            [
-                "watermark",
-                "add",
-                *(("-pages", pages) if pages else ()),
-                "-mode",
-                "image",
-                "--",
-                str(image),
-                _watermark_description(position, opacity, rotation),
-                str(source),
-                str(output),
-            ]
+        self._apply_watermark(
+            source,
+            output,
+            str(image),
+            pages,
+            total,
+            workdir,
+            "image",
+            position,
+            opacity,
+            rotation,
+            12,
         )
 
-    def remove_watermark(self, source: Path, output: Path, pages: str | None) -> None:
-        args = ["watermark", "remove"]
-        if pages:
-            args.extend(["-pages", pages])
-        self.run([*args, str(source), str(output)])
-
-    def stamp_text(
+    def remove_watermark(
         self,
         source: Path,
         output: Path,
-        template: str,
-        pages: str | None,
+        pages: list[int] | None,
+        total: int,
+        workdir: Path,
+    ) -> None:
+        if pages is None or len(pages) == total:
+            self.run(["watermark", "remove", str(source), str(output)])
+            return
+        def clean(part: Path) -> Path:
+            cleaned = part.with_name(f"{part.stem}-clean.pdf")
+            self.run(["watermark", "remove", str(part), str(cleaned)])
+            return cleaned
+
+        self._apply_segments(source, output, pages, total, workdir, clean)
+
+    def _apply_watermark(
+        self,
+        source: Path,
+        output: Path,
+        value: str,
+        pages: list[int] | None,
+        total: int,
+        workdir: Path,
+        mode: str,
         position: str,
+        opacity: float,
+        rotation: float,
         font_size: int,
     ) -> None:
-        self.run(
-            [
-                "stamp",
-                "add",
-                *(("-pages", pages) if pages else ()),
-                "-mode",
-                "text",
-                "-points",
-                str(font_size),
-                "--",
-                template,
-                f"pos:{POSITION_ANCHORS.get(position, 'bc')}",
-                str(source),
-                str(output),
-            ]
-        )
+        description = _watermark_description(position, opacity, rotation, font_size)
+        if pages is None or len(pages) == total:
+            self.run(
+                [
+                    "watermark",
+                    "add",
+                    "-m",
+                    mode,
+                    "--",
+                    value,
+                    description,
+                    str(source),
+                    str(output),
+                ]
+            )
+            return
+
+        def mark(part: Path) -> Path:
+            marked = part.with_name(f"{part.stem}-marked.pdf")
+            self.run(["watermark", "add", "-m", mode, "--", value, description, str(part), str(marked)])
+            return marked
+
+        self._apply_segments(source, output, pages, total, workdir, mark)
+
+    def _apply_segments(
+        self,
+        source: Path,
+        output: Path,
+        pages: list[int],
+        total: int,
+        workdir: Path,
+        transform,
+    ) -> None:
+        shutil.rmtree(workdir, ignore_errors=True)
+        workdir.mkdir(parents=True, exist_ok=True)
+        selected = set(pages)
+        parts: list[tuple[int, int, bool]] = []
+        start = 1
+        active = 1 in selected
+        for page in range(2, total + 1):
+            flag = page in selected
+            if flag != active:
+                parts.append((start, page - 1, active))
+                start = page
+                active = flag
+        parts.append((start, total, active))
+        outputs: list[Path] = []
+        for index, (first, last, flag) in enumerate(parts, start=1):
+            part = workdir / f"segment-{index:02d}.pdf"
+            self.collect(source, part, str(first) if first == last else f"{first}-{last}")
+            outputs.append(transform(part) if flag else part)
+        self.merge(outputs, output)
 
 
-def _watermark_description(position: str, opacity: float, rotation: float) -> str:
+def _watermark_description(position: str, opacity: float, rotation: float, font_size: int) -> str:
     anchor = POSITION_ANCHORS.get(position, "c")
-    return f"pos:{anchor}, op:{opacity:.2f}, rot:{rotation:g}"
+    return f"pos:{anchor}, op:{opacity:.2f}, rot:{rotation:g}, points:{font_size}"
 
 
 def _redact_error(exc: Exception) -> str:

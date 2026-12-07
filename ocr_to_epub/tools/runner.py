@@ -13,6 +13,7 @@ from ocr_to_epub.tools.spec import (
     ToolValidationError,
     get_tool_spec,
     page_selection,
+    parse_page_range,
     validate_options,
 )
 
@@ -70,13 +71,15 @@ def run_tool(
     output.parent.mkdir(parents=True, exist_ok=True)
     client = pdfcpu or Pdfcpu()
     total = 0 if tool == "decrypt" else _page_total(inputs[0])
-    selection = _selection(normalized, total)
+    pages = _pages(normalized, total)
+    selection = page_selection(str(normalized.get("pages") or "all"), total) if pages is not None else None
+    workdir = ctx.task_dir / "segments"
     LOGGER.info("tool_start tool=%s inputs=%s output=%s", tool, len(inputs), output.name)
     result: dict[str, Any] = {}
     if tool == "merge":
         result = _merge(inputs, output, ctx, client)
     elif tool == "split":
-        client.collect(inputs[0], output, selection)
+        client.collect(inputs[0], output, selection or f"1-{total}")
         result = _pdf_result(output)
     elif tool == "rotate":
         client.rotate(inputs[0], output, str(normalized["angle"]), selection)
@@ -98,7 +101,9 @@ def run_tool(
                 inputs[0],
                 output,
                 image,
-                selection,
+                pages,
+                total,
+                workdir,
                 normalized["position"],
                 float(normalized["opacity"]),
                 float(normalized["rotation"]),
@@ -111,7 +116,9 @@ def run_tool(
                 inputs[0],
                 output,
                 text,
-                selection,
+                pages,
+                total,
+                workdir,
                 normalized["position"],
                 float(normalized["opacity"]),
                 float(normalized["rotation"]),
@@ -123,18 +130,11 @@ def run_tool(
         result = pymupdf_tasks.analyze_watermarks(inputs[0], output, normalized, ctx)
     elif tool == "watermark-remove":
         _reject_encrypted(inputs[0])
-        prepared = _strip_pdfcpu_watermark(inputs[0], normalized, selection, ctx, client)
+        prepared = _strip_pdfcpu_watermark(inputs[0], normalized, pages, total, workdir, ctx, client)
         result = pymupdf_tasks.remove_watermarks(prepared, output, normalized, ctx)
     elif tool == "page-numbers":
-        client.stamp_text(
-            inputs[0],
-            output,
-            normalized["template"],
-            selection,
-            normalized["position"],
-            int(normalized["font_size"]),
-        )
-        result = _pdf_result(output)
+        result = pymupdf_tasks.add_page_numbers(inputs[0], output, normalized, ctx)
+        _validate_pdf(output)
     elif tool == "metadata":
         result = pymupdf_tasks.update_metadata(inputs[0], output, normalized)
         if normalized.get("action") != "read":
@@ -176,10 +176,10 @@ def _page_total(path: Path) -> int:
         document.close()
 
 
-def _selection(options: dict[str, Any], total: int) -> str | None:
+def _pages(options: dict[str, Any], total: int) -> list[int] | None:
     if "pages" not in options:
         return None
-    return page_selection(str(options.get("pages") or "all"), total)
+    return parse_page_range(str(options.get("pages") or "all"), total)
 
 
 def _reject_encrypted(path: Path) -> None:
@@ -205,15 +205,18 @@ def _merge(inputs: list[Path], output: Path, ctx: RunContext, client: Pdfcpu) ->
 def _strip_pdfcpu_watermark(
     source: Path,
     options: dict[str, Any],
-    selection: str | None,
+    pages: list[int] | None,
+    total: int,
+    workdir: Path,
     ctx: RunContext,
     client: Pdfcpu,
 ) -> Path:
     if options.get("mode") not in {"auto", "layer"} or not client.available:
         return source
     temporary = ctx.task_dir / "pdfcpu-clean.pdf"
+    temporary.unlink(missing_ok=True)
     try:
-        client.remove_watermark(source, temporary, selection)
+        client.remove_watermark(source, temporary, pages, total, workdir)
         if temporary.exists() and temporary.stat().st_size > 0:
             return temporary
     except ToolExecutionError as exc:

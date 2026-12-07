@@ -112,6 +112,23 @@ def test_watermark_analyze_and_remove_keyword(tmp_path: Path) -> None:
         document.close()
 
 
+def test_page_numbers_support_cjk_template(tmp_path: Path) -> None:
+    source = _pdf(tmp_path / "a.pdf")
+    output = tmp_path / "numbered.pdf"
+    run_tool(
+        "page-numbers",
+        [source],
+        output,
+        {"template": "第 %d 页", "pages": "1", "position": "bottom-center"},
+        _context(tmp_path),
+    )
+    document = fitz.open(output)
+    try:
+        assert "第 1 页" in document[0].get_text("text")
+    finally:
+        document.close()
+
+
 def test_annotation_is_removed_without_touching_source(tmp_path: Path) -> None:
     source = tmp_path / "annotated.pdf"
     document = fitz.open()

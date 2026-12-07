@@ -158,6 +158,47 @@ def _build_xmp(options: dict[str, Any]) -> str:
     )
 
 
+def add_page_numbers(
+    source: Path, output: Path, options: dict[str, Any], ctx: RunContext
+) -> dict[str, Any]:
+    document = open_pdf(source)
+    template = str(options.get("template") or "第 %d 页")
+    position = str(options.get("position") or "bottom-center")
+    font_size = int(options.get("font_size") or 12)
+    try:
+        pages = parse_page_range(options.get("pages", "all"), document.page_count)
+        for index, page_number in enumerate(pages, start=1):
+            ctx.report(index, len(pages), f"第 {page_number} 页")
+            page = document[page_number - 1]
+            text = template.replace("%d", str(page_number)).replace("{page}", str(page_number))
+            fontname = "china-s" if re.search(r"[\u4e00-\u9fff]", text) else "helv"
+            width = fitz.get_text_length(text, fontname=fontname, fontsize=font_size)
+            margin = max(12, font_size)
+            if position.endswith("left"):
+                x = margin
+            elif position.endswith("right"):
+                x = page.rect.width - margin - width
+            else:
+                x = (page.rect.width - width) / 2
+            if position.startswith("top"):
+                y = margin + font_size
+            elif position.startswith("bottom"):
+                y = page.rect.height - margin
+            else:
+                y = (page.rect.height + font_size) / 2
+            page.insert_text(
+                (x, y),
+                text,
+                fontname=fontname,
+                fontsize=font_size,
+                color=(0.1, 0.1, 0.1),
+            )
+        document.save(output, garbage=3, deflate=True)
+    finally:
+        document.close()
+    return {"output": output.name, "size": output.stat().st_size, "pages": len(pages)}
+
+
 def extract_text(source: Path, output: Path, options: dict[str, Any], ctx: RunContext) -> dict[str, Any]:
     document = open_pdf(source)
     try:

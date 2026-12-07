@@ -43,7 +43,7 @@ def test_encrypt_uses_password_flags(monkeypatch: pytest.MonkeyPatch, tmp_path: 
     monkeypatch.setattr(subprocess, "run", fake_run)
     client = _client()
     client.encrypt(tmp_path / "in.pdf", tmp_path / "out.pdf", "user", "owner")
-    assert calls[0][:5] == ["encrypt", "-upw", "user", "-opw", "owner"]
+    assert calls[0][:5] == ["encrypt", "--upw", "user", "--opw", "owner"]
 
 
 def test_watermark_description(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -55,13 +55,52 @@ def test_watermark_description(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) 
 
     monkeypatch.setattr(subprocess, "run", fake_run)
     client = _client()
-    client.add_text_watermark(tmp_path / "in.pdf", tmp_path / "out.pdf", "DRAFT", "1-2", "bottom-center", 0.4, 30, 24)
+    client.add_text_watermark(
+        tmp_path / "in.pdf",
+        tmp_path / "out.pdf",
+        "DRAFT",
+        [1, 2],
+        2,
+        tmp_path,
+        "bottom-center",
+        0.4,
+        30,
+        24,
+    )
     command = calls[0]
-    assert command[:9] == [
-        "watermark", "add", "-pages", "1-2", "-mode", "text", "-points", "24", "--",
-    ]
-    assert command[9] == "DRAFT"
-    assert command[10] == "pos:bc, op:0.40, rot:30"
+    assert command[:6] == ["watermark", "add", "-m", "text", "--", "DRAFT"]
+    assert command[6] == "pos:bc, op:0.40, rot:30, points:24"
+
+
+def test_watermark_partial_pages_uses_segments(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    calls: list[list[str]] = []
+
+    def fake_run(args, **kwargs):
+        calls.append(args[1:])
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    client = _client()
+    client.add_text_watermark(
+        tmp_path / "in.pdf",
+        tmp_path / "out.pdf",
+        "DRAFT",
+        [2],
+        3,
+        tmp_path / "segments",
+        "center",
+        0.5,
+        45,
+        24,
+    )
+    assert calls[0][:3] == ["collect", "-p", "1"]
+    assert calls[1][:3] == ["collect", "-p", "2"]
+    assert calls[2][:2] == ["watermark", "add"]
+    assert calls[3][:3] == ["collect", "-p", "3"]
+    assert calls[4][0] == "merge"
+    assert calls[4][1] == str(tmp_path / "out.pdf")
 
 
 def test_nonzero_exit_raises(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
