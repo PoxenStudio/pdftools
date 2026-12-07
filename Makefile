@@ -11,6 +11,7 @@ ARCH := $(shell uname -m)
 PLATFORM ?= linux/$(shell if [ "$(ARCH)" = "x86_64" ]; then echo "amd64"; elif [ "$(ARCH)" = "aarch64" ] || [ "$(ARCH)" = "arm64" ]; then echo "arm64"; else echo "amd64"; fi)
 REGISTRY ?= docker.1ms.run
 PACKAGES_DIR ?= packages
+PIP_CACHE_DIR ?= $(CURDIR)/.cache/pip
 WHEELS_IMAGE ?= $(REGISTRY)/python:3.12-slim-bookworm
 PDFCPU_VERSION ?= v0.16.4
 PDFCPU_BASE_URL ?=
@@ -39,8 +40,9 @@ $(PACKAGES_DIR)/amd64/.wheels-complete: requirements-docling.txt requirements-mi
 	@touch $@
 
 define download_wheels
-	mkdir -p $(PACKAGES_DIR)/$(1)
+	mkdir -p $(PACKAGES_DIR)/$(1) $(PIP_CACHE_DIR)
 	docker run --rm --platform $(2) \
+		-v "$(PIP_CACHE_DIR):/root/.cache/pip" \
 		-v "$(CURDIR)/$(PACKAGES_DIR)/$(1):/wheels" \
 		-v "$(CURDIR):/src:ro" \
 		-w /tmp \
