@@ -1,4 +1,4 @@
-.PHONY: all web web-install docker build setup-multiarch build-multiarch push serve clean
+.PHONY: all web web-install docker build setup-multiarch build-multiarch push serve clean wheels wheels-arm64 wheels-amd64
 
 VER := $(shell git branch --show-current | tr '/' '-')
 ifeq ($(VER),)
@@ -10,6 +10,8 @@ BUILDER := shukubuilder
 ARCH := $(shell uname -m)
 PLATFORM ?= linux/$(shell if [ "$(ARCH)" = "x86_64" ]; then echo "amd64"; elif [ "$(ARCH)" = "aarch64" ] || [ "$(ARCH)" = "arm64" ]; then echo "arm64"; else echo "amd64"; fi)
 REGISTRY ?= docker.1ms.run
+PACKAGES_DIR ?= packages
+WHEELS_IMAGE ?= $(REGISTRY)/python:3.12-slim-bookworm
 PDFCPU_VERSION ?= v0.16.4
 PDFCPU_BASE_URL ?=
 PREFETCH_MODELS ?= 0
@@ -18,6 +20,27 @@ BUILD_COUNTRY ?= CN
 BUILD_ARGS := --build-arg REGISTRY=$(REGISTRY) --build-arg BUILD_COUNTRY=$(BUILD_COUNTRY) --build-arg GIT_VERSION=$(VER) --build-arg PDFCPU_VERSION=$(PDFCPU_VERSION) --build-arg PDFCPU_BASE_URL=$(PDFCPU_BASE_URL) --build-arg PREFETCH_MODELS=$(PREFETCH_MODELS) --build-arg MODEL_MIRROR=$(MODEL_MIRROR)
 
 all: docker
+
+wheels: wheels-$(patsubst linux/%,%,$(PLATFORM))
+
+wheels-arm64:
+	$(call download_wheels,arm64,linux/arm64)
+
+wheels-amd64:
+	$(call download_wheels,amd64,linux/amd64)
+
+define download_wheels
+	mkdir -p $(PACKAGES_DIR)/$(1)
+	docker run --rm --platform $(2) \
+		-v "$(CURDIR)/$(PACKAGES_DIR)/$(1):/wheels" \
+		-v "$(CURDIR):/src:ro" \
+		-w /tmp \
+		$(WHEELS_IMAGE) sh -c 'cp -a /src /tmp/src && cd /tmp/src \
+		&& pip download --dest /wheels --only-binary=:all: "setuptools>=69" wheel \
+		&& pip download --dest /wheels --only-binary=:all: -r requirements-docling.txt \
+		&& pip download --dest /wheels --only-binary=:all: -r requirements-mineru.txt \
+		&& pip download --dest /wheels --only-binary=:all: .'
+endef
 
 web-install:
 	cd web && npm ci

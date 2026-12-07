@@ -231,6 +231,16 @@ make docker REGISTRY=docker.io PDFCPU_VERSION=v0.16.4 PREFETCH_MODELS=1
 
 `PREFETCH_MODELS=1` 会在构建期把模型下载到 `/opt/models`，运行时通过入口脚本软链到 `/data/models`。
 
+依赖 wheel 可按平台缓存，避免每次构建重复下载：
+
+```bash
+make wheels-arm64   # 下载到 packages/arm64
+make wheels-amd64   # 下载到 packages/amd64
+make wheels         # 当前构建平台
+```
+
+Dockerfile 通过 BuildKit bind mount 使用对应目录，不会把 wheel 写进最终镜像；目录为空时仍会回退到 PyPI。
+
 ## 开发与测试
 
 ```bash
