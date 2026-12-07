@@ -44,6 +44,24 @@ def test_settings_api_key_not_echoed(tmp_path: Path) -> None:
         assert response.status_code == 200
         assert response.json()["openai"]["api_key_configured"] is True
 
+        response = client.put("/api/system/settings", json={"openai": {"clear_api_key": True}})
+        assert response.status_code == 200
+        assert response.json()["openai"]["api_key_configured"] is False
+        stored = json.loads(settings_path.read_text(encoding="utf-8"))
+        assert stored["openai"]["api_key"] == ""
+
+        response = client.put(
+            "/api/system/settings",
+            json={"deepseek_ocr": {"api_key": "ds-key", "clear_api_key": True}},
+        )
+        assert response.status_code == 200
+        assert response.json()["deepseek_ocr"]["api_key_configured"] is False
+
+        assert (
+            client.put("/api/system/settings", json={"openai": {"clear_api_key": "yes"}}).status_code
+            == 400
+        )
+
 
 def test_settings_validation(tmp_path: Path) -> None:
     app = create_app(tmp_path / "data")

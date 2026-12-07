@@ -173,7 +173,7 @@ class SettingsManager:
 
         if "openai" in payload:
             section = _require_object(payload["openai"], "openai")
-            _reject_unknown(section, {"base_url", "model", "api_key", "concurrency", "timeout_sec"}, "openai")
+            _reject_unknown(section, {"base_url", "model", "api_key", "clear_api_key", "concurrency", "timeout_sec"}, "openai")
             target = candidate["openai"]
             if "base_url" in section:
                 base_url = str(section["base_url"] or "")
@@ -185,6 +185,11 @@ class SettingsManager:
                 api_key = str(section["api_key"] or "")
                 if api_key:
                     target["api_key"] = api_key
+            if "clear_api_key" in section:
+                if not isinstance(section["clear_api_key"], bool):
+                    raise ApiError(400, "invalid_settings", "openai.clear_api_key 必须是布尔值")
+                if section["clear_api_key"]:
+                    target["api_key"] = ""
             if "concurrency" in section:
                 concurrency = _as_int(section["concurrency"], "openai.concurrency")
                 if not 2 <= concurrency <= 4:
@@ -198,7 +203,7 @@ class SettingsManager:
 
         if "deepseek_ocr" in payload:
             section = _require_object(payload["deepseek_ocr"], "deepseek_ocr")
-            _reject_unknown(section, {"base_url", "api_key", "purpose"}, "deepseek_ocr")
+            _reject_unknown(section, {"base_url", "api_key", "clear_api_key", "purpose"}, "deepseek_ocr")
             target = candidate["deepseek_ocr"]
             if "base_url" in section:
                 base_url = str(section["base_url"] or "")
@@ -208,6 +213,11 @@ class SettingsManager:
                 api_key = str(section["api_key"] or "")
                 if api_key:
                     target["api_key"] = api_key
+            if "clear_api_key" in section:
+                if not isinstance(section["clear_api_key"], bool):
+                    raise ApiError(400, "invalid_settings", "deepseek_ocr.clear_api_key 必须是布尔值")
+                if section["clear_api_key"]:
+                    target["api_key"] = ""
             if "purpose" in section:
                 if section["purpose"] not in PURPOSES:
                     raise ApiError(400, "invalid_settings", "purpose 不在允许范围内")
