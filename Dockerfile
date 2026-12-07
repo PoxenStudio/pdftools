@@ -20,9 +20,9 @@ RUN apt-get update \
         ca-certificates curl fonts-noto-cjk libgl1 libglib2.0-0 supervisor \
     && rm -rf /var/lib/apt/lists/*
 RUN set -eux; \
-    case "${TARGETARCH:-amd64}" in \
-        amd64) pdfcpu_arch=x86_64 ;; \
-        arm64) pdfcpu_arch=arm64 ;; \
+    case "${TARGETARCH:-$(uname -m)}" in \
+        amd64|x86_64) pdfcpu_arch=x86_64 ;; \
+        arm64|aarch64) pdfcpu_arch=arm64 ;; \
         *) echo "unsupported architecture: ${TARGETARCH}" >&2; exit 1 ;; \
     esac; \
     base_url="${PDFCPU_BASE_URL:-https://github.com/pdfcpu/pdfcpu/releases/download/${PDFCPU_VERSION}}"; \
