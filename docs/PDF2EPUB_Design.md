@@ -168,7 +168,7 @@ PDF Craft 用的是 DeepSeek OCR / OCR 2。模型是 3B VLM，Hugging Face 标�
 
 1. 远程优先：新增 `deepseek-ocr` 适配器，直接调 OCR API，不复用现有 OpenAI Chat 引擎；超过 200 页按段上传，避免 180 秒总时限。
 2. 本地可选：用 vLLM 或 transformers 起 3B 模型，需要 NVIDIA GPU；作为单独 CUDA profile，不进默认镜像。验证阶段也可以直接用 `pdf-craft[local]`。
-3. M5 用同一批中文样本对比 Docling/RapidOCR、MinerU、DeepSeek OCR，指标看正文召回、表格结构、公式、耗时和单页成本。
+3. M4 用同一批中文样本对比 Docling/RapidOCR、MinerU、DeepSeek OCR，指标看正文召回、表格结构、公式、耗时和单页成本。
 4. 对比胜出再决定是否进入默认 `auto`；默认仍走 CPU 路线，Docling/MinerU 负责结构。
 5. 借鉴 PDF Craft 的页级 OCR 提示词、预览/重试交互和失败恢复，不引入翻译、桌面端等整套能力。
 
@@ -668,6 +668,7 @@ succeeded / partial / failed / canceled ──删除──> 删除产物
 - Web 层常驻内存目标 < 150MB；转换内存占用与 CLI 一致，因为同一时间只跑一个任务。
 - 上传流式写盘，不整文件读入内存；预览单页按需读取，不加载整本中间稿。
 - 日志：任务日志沿用 CLI 的页级格式；API 访问日志记录方法、路径、状态码、耗时和 `job_id`。
+- 服务日志写 `data-dir/logs/` 并按 7×5MB 轮转，同时输出到 stdout 供 supervisord 与 `docker logs` 查看，见 15。
 - 模型下载日志：记录镜像、模型名、进度、速度和重试次数，失败时带 HTTP 状态。
 - 运行时配置写 `settings.json` 是唯一在线改配置入口，覆盖镜像选择、模型下载开关、默认引擎和远程接口；其余进程级参数仍走环境变量，避免配置来源分裂。
 
@@ -688,12 +689,16 @@ succeeded / partial / failed / canceled ──删除──> 删除产物
 ├── requirements-docling.txt
 ├── requirements-mineru.txt
 ├── pyproject.toml
+├── conf/
+│   └── supervisor/
+│       └── ocr_to_epub.conf  # supervisord 保活配置，构建期 COPY 进镜像
 ├── Makefile                  # 前端、镜像、多架构构建
 ├── ocr_to_epub/
 │   ├── __init__.py
 │   ├── __main__.py
 │   ├── cli.py                # 参数解析，convert 与 serve 两个子命令
 │   ├── config.py             # 环境变量与默认值
+│   ├── log.py                # RotatingFileHandler 配置，7×5MB
 │   ├── detect.py             # 硬件与引擎探测
 │   ├── errors.py
 │   ├── service/
@@ -763,13 +768,13 @@ succeeded / partial / failed / canceled ──删除──> 删除产物
 
 | 阶段 | 内容 |
 | --- | --- |
-| base | `python:3.12-slim-bookworm` + 系统库 + pdfcpu |
+| base | `python:3.12-slim-bookworm` + 系统库 + pdfcpu + supervisor |
 | web-builder | `node:20` 构建 `web/dist` |
 | docling-venv | `requirements-docling.txt` + Docling 模型 |
 | mineru-venv | `requirements-mineru.txt` + MinerU 模型 |
 | production | 合并 venv、前端和 pdfcpu，非 root 运行 |
 
-- 基础镜像 `python:3.12-slim-bookworm`，补 `libgl1`、`libglib2.0-0`、`fonts-noto-cjk`。
+- 基础镜像 `python:3.12-slim-bookworm`，补 `libgl1`、`libglib2.0-0`、`fonts-noto-cjk`、`supervisor`（apt 安装，用于保活 Web 主进程）。
 - pdfcpu 静态二进制装到 `/usr/local/bin/pdfcpu`，版本由 `PDFCPU_VERSION` 固定，构建时校验 sha256；国内构建可配 `PDFCPU_BASE_URL`。
 - 多架构：`docker buildx build --platform linux/amd64,linux/arm64`，两个架构都要在 CI 里跑 smoke test。
 - 前端在构建阶段用 Node 20 构建 `web/`，`dist/` 拷进镜像由 FastAPI 托管；运行时不依赖 Node。
@@ -779,7 +784,7 @@ succeeded / partial / failed / canceled ──删除──> 删除产物
 - 卷：`/data/in` 只读输入，`/data/out` 输出，`/models` 模型。
 - 运行用户默认 uid 1000，可用 `--user` 覆盖，避免 NAS 上写出的文件属主不对。
 - 镜像标签：`org.opencontainers.image.vendor=PoxenStudio`、`org.opencontainers.image.title=MyBooks PDF2EPUB`、`org.opencontainers.image.url=https://mybooks.top`。
-- 镜像默认命令是 `python -m ocr_to_epub serve --host 0.0.0.0 --port 8080 --data-dir /data/out`，暴露 8080；`HEALTHCHECK` 请求 `GET /api/health`。
+- 镜像默认命令是 `supervisord -c /etc/supervisord.conf -n`，由 supervisord 保活 `python -m ocr_to_epub serve --host 0.0.0.0 --port 8080 --data-dir /data/out`；`conf/supervisor/ocr_to_epub.conf` COPY 到 `/etc/supervisor/conf.d/`。暴露 8080；`HEALTHCHECK` 请求 `GET /api/health`。
 
 ### 组件矩阵
 
@@ -793,6 +798,7 @@ succeeded / partial / failed / canceled ──删除──> 删除产物
 | RapidOCR + ONNX Runtime | 预装 | Docling 的 OCR 后端 |
 | OpenAI 兼容接口 | 预装客户端 | 只有 HTTP 客户端，需要环境变量和 `--allow-remote` |
 | WebUI | 预装 | FastAPI 加静态前端，CLI 模式可以不用 |
+| supervisord | 预装 | 保活 Web 主进程，参考 mybooks |
 | pdfcpu | 预装 | 合并、拆分、压缩、加密、水印增删 |
 | Docling 模型 | 预置 | 默认全部打包 |
 | MinerU 模型 | 预置 | 默认全部打包 |
@@ -1006,6 +1012,7 @@ PDF 工具多数是秒级操作；压缩和超大文件合并随页数、图片�
 - 段落合并：中英混排、英文断词、句末标点三种场景。
 - 章节切分：heading 标签、正则命中、兜底固定页数三条路径。
 - 元数据提取：Info/XMP 有值时正确填充，缺失时留空，书名空值用文件名兜底。
+- 日志轮转：写入超过 5MB 触发轮转，保留 7 个历史文件，最旧一个被覆盖；轮转后继续写入新文件。
 - 模型下载：manifest 校验、镜像按顺序回退、断点续传、失败不覆盖已有模型。
 - PDF 工具：合并、拆分、加密解密、水印增删、注记/图层删除、区域擦除，详见 18.8。
 - Markdown 转 EPUB：生成后重新读取，断言章数、表格数、图片数。
@@ -1050,6 +1057,7 @@ PDF 工具多数是秒级操作；压缩和超大文件合并随页数、图片�
 - PDF 工具输出能重新打开；合并页数等于输入之和，顺序一致；加密/解密往返页数不变。
 - 去水印在标注区域内命中目标，非目标页不变；原始文件 xxhash 不变；未勾选授权时服务端拒绝。
 - 超过 5000 页或 300 秒的工具任务按失败处理，服务不崩溃。
+- 服务日志落在 `data-dir/logs/`，超过 5MB 轮转、保留 7 个历史文件；容器内 supervisord 杀掉 Web 进程后能自动拉起，`docker logs` 可看到重启记录。
 
 ### 16.1 设计与验收映射
 
@@ -1068,6 +1076,7 @@ PDF 工具多数是秒级操作；压缩和超大文件合并随页数、图片�
 | DS-11 | 可观测性与错误处理 | 10.10、15 | 日志与失败注入 |
 | DS-12 | 构建与发布 | 12、17 | `make web`、buildx、双架构 smoke |
 | DS-13 | 系统设置：默认引擎与远程接口配置 | 4、9、10.3、10.6、10.8 | 设置 API 单测、连通性测试、配置优先级用例 |
+| DS-14 | 服务日志与进程保活 | 10.10、12、15 | 日志轮转单测、supervisord 重启 smoke |
 
 **回归**
 
@@ -1079,11 +1088,10 @@ PDF 工具多数是秒级操作；压缩和超大文件合并随页数、图片�
 | --- | --- | --- |
 | M1 | CLI 骨架、PDF 检测与渲染、Docling 引擎、Markdown 中间产物 | 单本能跑出 content.md 和 assets |
 | M2 | 后处理、EPUB 组装、报告、断点续跑 | 单本能产出可读 EPUB |
-| M3 | WebUI：service 任务化、FastAPI、任务列表/新建/详情/系统状态与设置 | 浏览器完成上传到下载全流程；系统设置可改默认引擎和远程接口 |
-| M4 | OpenAI 远程引擎、降级链、隐私开关 | 断网无模型时仍能完成转换 |
-| M5 | MinerU 引擎、完整镜像 | 中文样本质量达到验收线；完成 DeepSeek OCR 远程对比 |
-| M6 | PDF 工具集：pdfcpu、水印增删、工具页 | 合并/拆分/加密/水印增删跑通 |
-| M7 | Makefile、多架构构建、样本验收、文档 | 两个架构构建和转换全部通过 |
+| M3 | WebUI：service 任务化、FastAPI、任务列表/新建/详情/系统设置、日志落盘与轮转 | 浏览器完成上传到下载全流程；系统设置可改默认引擎和远程接口 |
+| M4 | 引擎补全：OpenAI 远程引擎、MinerU、降级链、隐私开关、DeepSeek OCR 对比 | 断网无本地模型时仍能转换；中文样本达到验收线 |
+| M5 | PDF 工具集：pdfcpu、水印增删、工具页 | 合并/拆分/加密/水印增删跑通 |
+| M6 | Makefile、多架构构建、supervisord 保活、样本验收、文档 | 两个架构构建和转换全部通过；Web 进程崩溃自动拉起 |
 
 每个里程碑先在本地跑通样本，再进入下一阶段。
 
