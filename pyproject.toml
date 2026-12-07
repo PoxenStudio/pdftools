@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ocr-to-epub"
+version = "0.1.0"
+description = "MyBooks PDF to EPUB converter and PDF toolbox"
+readme = "docs/PDF2EPUB_Design.md"
+requires-python = ">=3.12"
+license = {text = "AGPL-3.0-only"}
+dependencies = [
+  "PyMuPDF>=1.25",
+  "Pillow>=11",
+  "numpy>=2",
+  "opencv-python-headless>=4.10",
+  "xxhash>=3.5",
+  "psutil>=6",
+  "markdown-it-py>=3",
+  "EbookLib>=0.18",
+  "httpx>=0.28",
+  "fastapi>=0.115",
+  "uvicorn>=0.32",
+  "python-multipart>=0.0.12",
+  "pydantic>=2.10",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.4", "pytest-cov>=6"]
+
+[project.scripts]
+ocr-to-epub = "ocr_to_epub.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["ocr_to_epub*"]
+
+[tool.setuptools.package-data]
+ocr_to_epub = ["epub/style.css"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
