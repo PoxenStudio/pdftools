@@ -1,6 +1,8 @@
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import { createVuetify } from 'vuetify'
+import * as components from 'vuetify/components'
+import * as directives from 'vuetify/directives'
 import 'vuetify/styles'
 import '@mdi/font/css/materialdesignicons.css'
 
@@ -14,6 +16,8 @@ const initialTheme = readStoredTheme()
 applyDocumentTheme(initialTheme)
 
 const vuetify = createVuetify({
+  components,
+  directives,
   theme: {
     defaultTheme: initialTheme,
     themes: {
@@ -46,7 +50,7 @@ const vuetify = createVuetify({
           warning: '#fbbf24',
           error: '#f87171',
           info: '#60a5fa',
-          'on-primary': '#ffffff',
+          'on-primary': '#121211',
           'on-background': '#f2f1ee',
           'on-surface': '#f2f1ee',
         },

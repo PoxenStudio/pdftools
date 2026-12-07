@@ -72,7 +72,7 @@ function confirm(): void {
   >
     <v-card class="app-confirm" rounded="lg">
       <div class="app-confirm__header">
-        <h3 class="app-confirm__title">{{ title }}</h3>
+        <h2 class="app-confirm__title">{{ title }}</h2>
         <v-btn
           icon="mdi-close"
           variant="text"

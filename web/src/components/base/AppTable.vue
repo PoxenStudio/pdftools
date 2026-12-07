@@ -66,7 +66,7 @@ function display(value: unknown): string {
     </div>
     <AppErrorState v-if="error" :message="error" @retry="emit('retry')" />
     <template v-else>
-      <div class="app-table__scroll">
+      <div class="app-table__scroll" :aria-busy="loading">
         <table class="app-table__table">
           <thead>
             <tr>

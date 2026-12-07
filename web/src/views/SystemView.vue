@@ -416,8 +416,10 @@ onBeforeUnmount(stopPolling)
         type="button"
         class="at-tab"
         :class="{ 'at-tab--active': tab === 'status' }"
+        id="system-tab-status"
         role="tab"
         :aria-selected="tab === 'status'"
+        aria-controls="system-panel-status"
         @click="tab = 'status'"
       >
         状态
@@ -426,8 +428,10 @@ onBeforeUnmount(stopPolling)
         type="button"
         class="at-tab"
         :class="{ 'at-tab--active': tab === 'settings' }"
+        id="system-tab-settings"
         role="tab"
         :aria-selected="tab === 'settings'"
+        aria-controls="system-panel-settings"
         @click="tab = 'settings'"
       >
         设置
@@ -441,7 +445,14 @@ onBeforeUnmount(stopPolling)
       @retry="system.load(true)"
     />
 
-    <template v-else-if="tab === 'status' && capabilities">
+    <div
+      v-else-if="tab === 'status' && capabilities"
+      id="system-panel-status"
+      class="at-stack"
+      role="tabpanel"
+      aria-labelledby="system-tab-status"
+      tabindex="0"
+    >
       <div class="at-stat-grid">
         <div class="at-stat">
           <p class="at-stat__label">版本</p>
@@ -507,7 +518,7 @@ onBeforeUnmount(stopPolling)
             </dd>
           </div>
         </dl>
-        <p class="system__note">模型清单与下载将在 M4 提供，当前使用已安装的本地模型。</p>
+        <p class="system__note">模型清单与下载见下方“模型”区块；目录需要可写才能下载。</p>
       </AppPanel>
 
       <AppPanel title="数据目录" subtitle="任务、上传会话与日志的存放位置">
@@ -642,7 +653,7 @@ onBeforeUnmount(stopPolling)
           </li>
         </ul>
       </AppPanel>
-    </template>
+    </div>
 
     <template v-else-if="tab === 'settings'">
       <AppEmptyState
@@ -656,7 +667,14 @@ onBeforeUnmount(stopPolling)
         </v-btn>
       </AppEmptyState>
 
-      <div v-else class="at-stack">
+      <div
+        v-else
+        id="system-panel-settings"
+        class="at-stack"
+        role="tabpanel"
+        aria-labelledby="system-tab-settings"
+        tabindex="0"
+      >
         <AppPanel title="默认引擎与隐私" subtitle="新任务默认使用这些设置">
           <div class="system-form__grid">
             <v-select
@@ -749,7 +767,7 @@ onBeforeUnmount(stopPolling)
           <p class="system-form__hint">
             {{ settings.openai.api_key_configured ? 'API Key 已配置。' : '尚未配置 API Key。' }}
           </p>
-          <p v-if="testResults.openai" class="system-form__result">
+          <p v-if="testResults.openai" class="system-form__result" role="status">
             {{ testResults.openai }}
           </p>
         </AppPanel>
@@ -806,12 +824,12 @@ onBeforeUnmount(stopPolling)
                 : '尚未配置 API Key。'
             }}
           </p>
-          <p v-if="testResults['deepseek-ocr']" class="system-form__result">
+          <p v-if="testResults['deepseek-ocr']" class="system-form__result" role="status">
             {{ testResults['deepseek-ocr'] }}
           </p>
         </AppPanel>
 
-        <AppPanel title="模型镜像" subtitle="模型下载在 M4 提供，这里先保存配置">
+        <AppPanel title="模型镜像" subtitle="下载模型时使用这里保存的镜像设置">
           <div class="system-form__grid">
             <v-select
               v-model="form.mirror"
@@ -992,7 +1010,7 @@ onBeforeUnmount(stopPolling)
 .system__warning {
   margin-top: var(--at-space-2);
   font-size: var(--at-font-md);
-  color: var(--at-color-warning);
+  color: var(--at-text-warning);
 }
 
 .system__disk {
@@ -1035,7 +1053,7 @@ onBeforeUnmount(stopPolling)
 
 .system-form__error {
   font-size: var(--at-font-md);
-  color: var(--at-color-danger);
+  color: var(--at-text-danger);
   overflow-wrap: anywhere;
 }
 

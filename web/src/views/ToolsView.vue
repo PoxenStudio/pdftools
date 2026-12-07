@@ -174,6 +174,7 @@ function activeCount(): number {
           density="compact"
           variant="outlined"
           placeholder="搜索工具"
+          aria-label="搜索工具"
           prepend-inner-icon="mdi-magnify"
           hide-details
           clearable

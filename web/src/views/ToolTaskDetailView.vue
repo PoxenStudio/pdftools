@@ -362,6 +362,9 @@ function optionEntries(): Array<[string, string]> {
                 <dd>已提供（不落盘、不展示）</dd>
               </template>
             </dl>
+            <p v-if="!optionEntries().length && !task.has_password" class="tool-task__empty">
+              该工具没有可调参数
+            </p>
           </section>
         </div>
         <p class="tool-task__meta">
@@ -423,6 +426,7 @@ function optionEntries(): Array<[string, string]> {
                   :class="{ 'tool-task__box--active': isSelected(candidate) }"
                   :style="candidateStyle(page, candidate)"
                   :aria-label="`切换候选 ${candidate.label}`"
+                  :aria-pressed="isSelected(candidate)"
                   @click="toggleCandidate(candidate)"
                 />
               </div>
@@ -510,7 +514,7 @@ function optionEntries(): Array<[string, string]> {
 
 .tool-task__error {
   font-size: var(--at-font-md);
-  color: var(--at-color-danger);
+  color: var(--at-text-danger);
   overflow-wrap: anywhere;
 }
 
@@ -551,6 +555,12 @@ function optionEntries(): Array<[string, string]> {
 .tool-task__file-meta {
   font-size: var(--at-font-sm);
   color: var(--at-text-secondary);
+}
+
+.tool-task__empty {
+  margin-top: var(--at-space-2);
+  font-size: var(--at-font-md);
+  color: var(--at-text-tertiary);
 }
 
 .tool-task__options {

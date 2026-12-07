@@ -6,7 +6,7 @@ import { useDisplay, useTheme } from 'vuetify'
 import ToastHost from '@/components/business/ToastHost.vue'
 import { applyDocumentTheme, type ThemeName } from '@/theme'
 
-const display = useDisplay()
+const { mdAndUp } = useDisplay()
 const theme = useTheme()
 const route = useRoute()
 
@@ -34,16 +34,8 @@ function isActive(matches: (path: string) => boolean): boolean {
 <template>
   <v-app>
     <v-app-bar class="app-nav" height="64" flat>
-      <a
-        class="app-nav__brand"
-        href="https://mybooks.top"
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        MyBooks · PoxenStudio
-      </a>
       <v-spacer />
-      <nav v-if="display.mdAndUp" class="app-nav__links" aria-label="主导航">
+      <nav v-if="mdAndUp" class="app-nav__links" aria-label="主导航">
         <v-btn
           v-for="item in navItems"
           :key="item.to"
@@ -93,13 +85,6 @@ function isActive(matches: (path: string) => boolean): boolean {
 .app-nav {
   border-bottom: 1px solid var(--at-border);
   padding: 0 var(--at-space-6);
-}
-
-.app-nav__brand {
-  font-size: var(--at-font-lg);
-  font-weight: 600;
-  color: var(--at-text-primary);
-  letter-spacing: -0.01em;
 }
 
 .app-nav__links {

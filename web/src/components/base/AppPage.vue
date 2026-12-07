@@ -76,6 +76,9 @@ withDefaults(
 }
 
 .app-page__crumb-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   color: var(--at-text-secondary);
 }
 

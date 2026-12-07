@@ -19,10 +19,11 @@ const emit = defineEmits<{ select: [index: number] }>()
 
 <template>
   <div class="file-summary">
-    <button
+    <component
+      :is="selectable ? 'button' : 'div'"
       v-for="(file, index) in files"
       :key="`${file.name}-${index}`"
-      type="button"
+      :type="selectable ? 'button' : undefined"
       class="file-summary__item"
       :class="{
         'file-summary__item--active': selectable && index === selectedIndex,
@@ -43,7 +44,7 @@ const emit = defineEmits<{ select: [index: number] }>()
         </span>
         <span v-if="file.encrypted" class="file-summary__warn">加密 PDF，需先解密</span>
       </span>
-    </button>
+    </component>
   </div>
 </template>
 
@@ -104,6 +105,6 @@ const emit = defineEmits<{ select: [index: number] }>()
 .file-summary__warn {
   margin-top: var(--at-space-1);
   font-size: var(--at-font-xs);
-  color: var(--at-color-warning);
+  color: var(--at-text-warning);
 }
 </style>

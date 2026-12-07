@@ -392,7 +392,7 @@ function cleanOptions(): Record<string, unknown> {
 
 .workspace-console__error {
   font-size: var(--at-font-md);
-  color: var(--at-color-danger);
+  color: var(--at-text-danger);
   overflow-wrap: anywhere;
 }
 
@@ -406,7 +406,7 @@ function cleanOptions(): Record<string, unknown> {
 
 .workspace-console__issue {
   font-size: var(--at-font-md);
-  color: var(--at-color-warning);
+  color: var(--at-text-warning);
 }
 
 @media (max-width: 959px) {

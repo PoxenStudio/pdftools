@@ -60,6 +60,7 @@ function choose(tool: ToolDefinition): void {
             'tool-card--disabled': !tool.available,
           }"
           :aria-pressed="modelValue === tool.id"
+          :aria-disabled="!tool.available"
           @click="choose(tool)"
         >
           <span class="tool-card__top">

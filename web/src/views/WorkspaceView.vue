@@ -80,10 +80,9 @@ function onQuickTool(tool: ToolDefinition): void {
 <template>
   <div class="home">
     <section class="home__hero">
-      <p class="home__eyebrow">PDF → EPUB</p>
       <h1 class="home__title">把 PDF 变成可读的 EPUB</h1>
       <p class="home__subtitle">
-        扫描件与文本 PDF 都可以转换。文件只在本机处理，不会发送到第三方服务。
+        扫描件与文本 PDF 都可以转换。默认在本机处理，只有显式开启远程引擎时才会发送页面图。
       </p>
 
       <div ref="uploadAnchor" class="home__upload">
@@ -172,14 +171,6 @@ function onQuickTool(tool: ToolDefinition): void {
   padding-top: var(--at-space-6);
 }
 
-.home__eyebrow {
-  font-size: var(--at-font-sm);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--at-color-primary);
-}
-
 .home__title {
   font-size: var(--at-font-3xl);
   font-weight: 600;
@@ -209,7 +200,7 @@ function onQuickTool(tool: ToolDefinition): void {
 
 .home__upload-error {
   font-size: var(--at-font-md);
-  color: var(--at-color-danger);
+  color: var(--at-text-danger);
   overflow-wrap: anywhere;
 }
 

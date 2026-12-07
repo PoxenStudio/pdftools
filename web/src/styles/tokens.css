@@ -9,6 +9,10 @@
   --at-color-warning: #fbbf24;
   --at-color-danger: #f87171;
   --at-color-info: #60a5fa;
+  --at-text-success: #4ade80;
+  --at-text-warning: #fbbf24;
+  --at-text-danger: #f87171;
+  --at-text-info: #60a5fa;
 
   --at-bg-page: #121211;
   --at-bg-surface: #1c1c1b;
@@ -33,7 +37,7 @@
   --at-tint-yellow: #3a3418;
   --at-tint-gray: #262624;
 
-  --at-font-family: Inter, "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  --at-font-family: system-ui, -apple-system, "Noto Sans SC", "Segoe UI", sans-serif;
   --at-font-mono: "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
 
   --at-font-xs: 12px;
@@ -87,6 +91,10 @@
   --at-color-warning: #dd5b00;
   --at-color-danger: #e03131;
   --at-color-info: #0075de;
+  --at-text-success: #0f7a2a;
+  --at-text-warning: #9a3d00;
+  --at-text-danger: #b3261e;
+  --at-text-info: #005ea8;
 
   --at-bg-page: #f6f5f4;
   --at-bg-surface: #ffffff;

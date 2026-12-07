@@ -501,15 +501,24 @@ function downloadEpub(): void {
           type="button"
           class="at-tab"
           :class="{ 'at-tab--active': tab === item.id }"
+          :id="`job-tab-${item.id}`"
           role="tab"
           :aria-selected="tab === item.id"
+          :aria-controls="`job-panel-${item.id}`"
           @click="tab = item.id"
         >
           {{ item.label }}
         </button>
       </div>
 
-      <div v-if="tab === 'overview'" class="at-stack">
+      <div
+        v-if="tab === 'overview'"
+        id="job-panel-overview"
+        class="at-stack"
+        role="tabpanel"
+        aria-labelledby="job-tab-overview"
+        tabindex="0"
+      >
         <AppPanel title="进度">
           <JobProgress :job="job" />
         </AppPanel>
@@ -583,7 +592,14 @@ function downloadEpub(): void {
         </AppPanel>
       </div>
 
-      <div v-else-if="tab === 'pages'" class="job-pages">
+      <div
+        v-else-if="tab === 'pages'"
+        id="job-panel-pages"
+        class="job-pages"
+        role="tabpanel"
+        aria-labelledby="job-tab-pages"
+        tabindex="0"
+      >
         <AppPanel title="页面预览" :subtitle="`共 ${totalPages} 页`">
           <div class="job-pages__toolbar">
             <v-btn
@@ -689,7 +705,13 @@ function downloadEpub(): void {
         </AppPanel>
       </div>
 
-      <div v-else-if="tab === 'report'">
+      <div
+        v-else-if="tab === 'report'"
+        id="job-panel-report"
+        role="tabpanel"
+        aria-labelledby="job-tab-report"
+        tabindex="0"
+      >
         <AppPanel title="转换报告" subtitle="包含每页状态、引擎与统计信息">
           <template #actions>
             <v-btn size="small" variant="text" prepend-icon="mdi-refresh" @click="loadReport">
@@ -733,7 +755,7 @@ function downloadEpub(): void {
         </AppPanel>
       </div>
 
-      <div v-else>
+      <div v-else id="job-panel-log" role="tabpanel" aria-labelledby="job-tab-log" tabindex="0">
         <AppPanel title="转换日志" subtitle="每 2 秒刷新，最多显示最后 500 行">
           <template #actions>
             <v-btn
@@ -805,7 +827,7 @@ function downloadEpub(): void {
 
 .job-detail__error {
   font-size: var(--at-font-md);
-  color: var(--at-color-danger);
+  color: var(--at-text-danger);
   overflow-wrap: anywhere;
 }
 
@@ -935,7 +957,7 @@ function downloadEpub(): void {
   border-radius: var(--at-radius-md);
   background: var(--at-tint-peach);
   font-size: var(--at-font-md);
-  color: var(--at-color-warning);
+  color: var(--at-text-warning);
 }
 
 .job-pages__grid {

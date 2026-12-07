@@ -25,22 +25,22 @@ defineProps<{
 
 .app-status-tag--success {
   background: var(--at-tag-success-bg);
-  color: var(--at-color-success);
+  color: var(--at-text-success);
 }
 
 .app-status-tag--warning {
   background: var(--at-tag-warning-bg);
-  color: var(--at-color-warning);
+  color: var(--at-text-warning);
 }
 
 .app-status-tag--danger {
   background: var(--at-tag-danger-bg);
-  color: var(--at-color-danger);
+  color: var(--at-text-danger);
 }
 
 .app-status-tag--info {
   background: var(--at-tag-info-bg);
-  color: var(--at-color-info);
+  color: var(--at-text-info);
 }
 
 .app-status-tag--neutral {

@@ -223,6 +223,7 @@ function download(job: Job): void {
         class="jobs__search"
         density="compact"
         placeholder="搜索文件名"
+        aria-label="搜索文件名"
         prepend-inner-icon="mdi-magnify"
         variant="outlined"
         clearable

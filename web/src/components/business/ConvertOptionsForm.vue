@@ -185,11 +185,21 @@ function onNoTables(value: unknown): void {
     <p v-if="issue" class="convert-form__issue">{{ issue }}</p>
 
     <div class="convert-form__advanced">
-      <button type="button" class="convert-form__toggle" @click="showAdvanced = !showAdvanced">
+      <button
+        type="button"
+        class="convert-form__toggle"
+        :aria-expanded="showAdvanced"
+        aria-controls="convert-advanced-options"
+        @click="showAdvanced = !showAdvanced"
+      >
         <v-icon :icon="showAdvanced ? 'mdi-chevron-down' : 'mdi-chevron-right'" size="18" />
         <span>高级参数</span>
       </button>
-      <div v-if="showAdvanced" class="convert-form__grid convert-form__advanced-body">
+      <div
+        v-if="showAdvanced"
+        id="convert-advanced-options"
+        class="convert-form__grid convert-form__advanced-body"
+      >
         <v-select
           :model-value="options.chapter_split"
           :items="splitItems"
@@ -317,7 +327,7 @@ function onNoTables(value: unknown): void {
   border: 1px solid var(--at-border);
   border-radius: var(--at-radius-md);
   background: var(--at-tint-peach);
-  color: var(--at-color-warning);
+  color: var(--at-text-warning);
   font-size: var(--at-font-md);
 }
 
@@ -336,7 +346,8 @@ function onNoTables(value: unknown): void {
   display: flex;
   align-items: center;
   gap: var(--at-space-1);
-  padding: 0;
+  min-height: 24px;
+  padding: 2px 0;
   border: 0;
   background: transparent;
   color: var(--at-text-secondary);

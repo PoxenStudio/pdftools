@@ -88,6 +88,7 @@ function onDragLeave(): void {
       ref="input"
       class="upload-dropzone__input"
       type="file"
+      aria-label="选择 PDF 文件"
       accept="application/pdf,.pdf"
       :multiple="multiple"
       :disabled="disabled"

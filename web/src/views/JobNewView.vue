@@ -110,7 +110,11 @@ async function submit(): Promise<void> {
       <v-btn variant="text" to="/jobs">返回任务列表</v-btn>
     </template>
 
-    <AppPanel v-if="!session" title="选择 PDF" subtitle="单文件转换，上传后解析页数与加密状态">
+    <section v-if="!session" class="new-job__upload">
+      <div>
+        <h2 class="new-job__upload-title">选择 PDF</h2>
+        <p class="new-job__upload-desc">单文件转换，上传后解析页数与加密状态</p>
+      </div>
       <UploadDropzone
         :multiple="false"
         :disabled="uploading"
@@ -120,7 +124,7 @@ async function submit(): Promise<void> {
       />
       <p v-if="uploading" class="new-job__state" aria-live="polite">正在上传并解析 PDF…</p>
       <p v-if="uploadError" class="new-job__error" role="alert">{{ uploadError }}</p>
-    </AppPanel>
+    </section>
 
     <template v-else>
       <div class="new-job__grid">
@@ -167,6 +171,23 @@ async function submit(): Promise<void> {
 </template>
 
 <style scoped>
+.new-job__upload {
+  display: flex;
+  flex-direction: column;
+  gap: var(--at-space-3);
+}
+
+.new-job__upload-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.new-job__upload-desc {
+  margin-top: var(--at-space-1);
+  font-size: var(--at-font-md);
+  color: var(--at-text-secondary);
+}
+
 .new-job__grid {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
@@ -189,7 +210,7 @@ async function submit(): Promise<void> {
 .new-job__error {
   margin-top: var(--at-space-2);
   font-size: var(--at-font-md);
-  color: var(--at-color-danger);
+  color: var(--at-text-danger);
   overflow-wrap: anywhere;
 }
 
@@ -203,7 +224,7 @@ async function submit(): Promise<void> {
 
 .new-job__issue {
   font-size: var(--at-font-md);
-  color: var(--at-color-warning);
+  color: var(--at-text-warning);
 }
 
 @media (max-width: 959px) {
