@@ -1,7 +1,8 @@
+ARG REGISTRY=docker.1ms.run
 ARG PYTHON_VERSION=3.12
 ARG NODE_VERSION=20
 
-FROM node:${NODE_VERSION}-bookworm-slim AS web-builder
+FROM ${REGISTRY}/node:${NODE_VERSION}-bookworm-slim AS web-builder
 ARG BUILD_COUNTRY=CN
 WORKDIR /app/web
 COPY web/package.json web/package-lock.json ./
@@ -10,14 +11,14 @@ RUN if [ "$BUILD_COUNTRY" = "CN" ]; then npm config set registry https://registr
 COPY web/ ./
 RUN npm run build
 
-FROM python:${PYTHON_VERSION}-slim-bookworm AS base
+FROM ${REGISTRY}/python:${PYTHON_VERSION}-slim-bookworm AS base
 ARG DEBIAN_FRONTEND=noninteractive
 ARG TARGETARCH
 ARG PDFCPU_VERSION=v0.16.4
 ARG PDFCPU_BASE_URL=
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        ca-certificates curl fonts-noto-cjk libgl1 libglib2.0-0 supervisor \
+        ca-certificates curl fonts-noto-cjk libgl1 libglib2.0-0 supervisor xz-utils \
     && rm -rf /var/lib/apt/lists/*
 RUN set -eux; \
     case "${TARGETARCH:-$(uname -m)}" in \
@@ -28,8 +29,8 @@ RUN set -eux; \
     base_url="${PDFCPU_BASE_URL:-https://github.com/pdfcpu/pdfcpu/releases/download/${PDFCPU_VERSION}}"; \
     archive="pdfcpu_${PDFCPU_VERSION#v}_Linux_${pdfcpu_arch}.tar.xz"; \
     mkdir -p /tmp/pdfcpu; \
-    curl -fsSL --retry 3 -o /tmp/pdfcpu/checksums.txt "${base_url}/checksums.txt"; \
-    curl -fsSL --retry 3 -o "/tmp/pdfcpu/${archive}" "${base_url}/${archive}"; \
+    curl -fsSL --http1.1 --retry 5 --retry-all-errors -o /tmp/pdfcpu/checksums.txt "${base_url}/checksums.txt"; \
+    curl -fsSL --http1.1 --retry 5 --retry-all-errors -o "/tmp/pdfcpu/${archive}" "${base_url}/${archive}"; \
     (cd /tmp/pdfcpu && grep " ${archive}\$" checksums.txt | sha256sum -c -); \
     tar -xJf "/tmp/pdfcpu/${archive}" -C /tmp/pdfcpu; \
     install -m 0755 "$(find /tmp/pdfcpu -type f -name pdfcpu | head -n 1)" /usr/local/bin/pdfcpu; \
@@ -82,7 +83,11 @@ COPY NOTICE LICENSE /app/
 RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh \
     && groupadd -g 1000 app \
     && useradd -u 1000 -g 1000 -m -s /usr/sbin/nologin app \
-    && mkdir -p /data/in /data/out /models \
+    && mkdir -p /data/in /data/out /models /app/logs /app/run \
+    && sed -i \
+        -e 's|/var/log/supervisor|/app/logs|g' \
+        -e 's|/var/run/|/app/run/|g' \
+        /etc/supervisor/supervisord.conf \
     && chown -R app:app /data /models /app
 USER 1000
 EXPOSE 8080
