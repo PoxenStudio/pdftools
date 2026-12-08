@@ -55,6 +55,7 @@ def _run_key(options: ConvertOptions, engine_name: str, engine_version: str) -> 
         "preprocess": _preprocess_options().__dict__,
         "images": not options.no_images,
         "tables": not options.no_tables,
+        "formula": options.formula,
         "skip_pages": options.skip_pages,
         "drop_pages": options.drop_pages,
         "max_pages": options.max_pages,
@@ -80,6 +81,7 @@ def _ocr_page(
             assets_dir=workdir.assets_dir,
             lang=options.lang,
             text=plan.text,
+            formula=options.formula,
         )
     )
 

@@ -75,6 +75,7 @@ const retryLoading = ref(false)
 const retrySkip = ref('')
 const retryDrop = ref('')
 const retryMaxPages = ref(0)
+const retryFormula = ref(false)
 
 const pageNumber = ref(1)
 const pageInput = ref('1')
@@ -454,6 +455,7 @@ function askRetry(): void {
   retrySkip.value = job.value.options.skip_pages ?? ''
   retryDrop.value = job.value.options.drop_pages ?? ''
   retryMaxPages.value = job.value.options.max_pages ?? 0
+  retryFormula.value = job.value.options.formula ?? false
   retryOpen.value = true
 }
 
@@ -476,6 +478,7 @@ async function retry(): Promise<void> {
       skip_pages: retrySkip.value,
       drop_pages: retryDrop.value,
       max_pages: retryMaxPages.value,
+      formula: retryFormula.value,
     })
     retryOpen.value = false
     tab.value = 'overview'
@@ -886,7 +889,16 @@ function downloadEpub(): void {
               @update:model-value="onRetryTestPages"
             />
           </div>
-          <p class="mt-3">修改页码后会重新处理受影响的页面。</p>
+          <div class="retry-test">
+            <v-checkbox
+              :model-value="retryFormula"
+              label="开启公式识别"
+              hide-details
+              density="compact"
+              @update:model-value="retryFormula = Boolean($event)"
+            />
+          </div>
+          <p class="mt-3">修改页码或公式识别设置后会重新处理受影响的页面。</p>
         </v-card-text>
         <v-card-actions>
           <v-spacer />

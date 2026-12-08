@@ -21,6 +21,7 @@ export function defaultConvertForm(): ConvertFormValue {
       max_pages: 0,
       no_images: false,
       no_tables: false,
+      formula: false,
     },
     metadata: {
       title: '',

@@ -52,8 +52,13 @@ def configured_model_dir(settings: SettingsManager) -> Path:
 
 def models_installed(settings: SettingsManager, engine: str, model_dir: Path | None = None) -> bool:
     root = model_dir or configured_model_dir(settings)
-    entries = [entry for entry in MODELS if entry.engine == engine]
+    entries = [entry for entry in MODELS if entry.engine == engine and not entry.optional]
     return bool(entries) and all(installed(root, entry) for entry in entries)
+
+
+def formula_model_installed(model_dir: Path) -> bool:
+    entry = next((item for item in MODELS if item.id == "docling-formula"), None)
+    return entry is not None and installed(model_dir, entry)
 
 
 def local_engine_ready(settings: SettingsManager, engine: str) -> bool:

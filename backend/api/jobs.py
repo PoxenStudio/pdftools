@@ -29,7 +29,13 @@ from backend.config import (
     DEFAULT_SESSION_MAX_MB,
     DEFAULT_UPLOAD_TTL_HOURS,
 )
-from backend.detect import engine_availability, local_engine_ready, models_installed
+from backend.detect import (
+    configured_model_dir,
+    engine_availability,
+    formula_model_installed,
+    local_engine_ready,
+    models_installed,
+)
 from backend.pdf.loader import PdfLoader, parse_page_selection
 
 LOGGER = logging.getLogger("api.jobs")
@@ -103,6 +109,7 @@ class JobOptionsIn(BaseModel):
     max_pages: int = 0
     no_images: bool = False
     no_tables: bool = False
+    formula: bool = False
     chapter_split: str = "auto"
     fixed_chapter_pages: int = 20
     page_header_footer: str = "auto"
@@ -121,6 +128,7 @@ class RetryIn(BaseModel):
     skip_pages: str | None = None
     drop_pages: str | None = None
     max_pages: int | None = None
+    formula: bool | None = None
 
 
 def _pdf_needs_ocr(source: Path, max_pages: int) -> bool:
@@ -194,6 +202,15 @@ def _validate_options(
                     "未检测到可用的 OCR 模型，且未配置 OpenAI/DeepSeek OCR。"
                     "请先在系统页下载模型，或配置远程 OCR 后再提交任务",
                 )
+    if options.get("formula"):
+        if effective not in {"docling", "auto"}:
+            raise ApiError(400, "formula_not_supported", "公式识别只支持 Docling 引擎")
+        if not formula_model_installed(configured_model_dir(settings)):
+            raise ApiError(
+                400,
+                "formula_model_missing",
+                "公式识别需要先下载 Docling 公式识别模型，请先在系统页下载后再提交",
+            )
     return effective
 
 
@@ -372,6 +389,7 @@ class JobManager:
             "max_pages": options["max_pages"],
             "no_images": options["no_images"],
             "no_tables": options["no_tables"],
+            "formula": options.get("formula", False),
             "resume": True,
             "log_level": "INFO",
             "model_dir": str(self.settings.data.get("model_dir") or os.environ.get("OCR_MODEL_DIR", "/models")),
@@ -414,6 +432,7 @@ class JobManager:
                 "max_pages": options["max_pages"],
                 "no_images": options["no_images"],
                 "no_tables": options["no_tables"],
+                "formula": options.get("formula", False),
             },
             "metadata": metadata,
             "progress": {"total": pages, "done": 0, "percent": 0.0},
@@ -600,7 +619,16 @@ class JobManager:
             max_pages = updates.get("max_pages")
             if max_pages is not None and max_pages < 0:
                 raise ApiError(400, "invalid_max_pages", "只处理前 N 页必须为正整数")
-            for key in ("skip_pages", "drop_pages", "max_pages"):
+            if updates.get("formula"):
+                if job["engine"] not in {"docling", "auto"}:
+                    raise ApiError(400, "formula_not_supported", "公式识别只支持 Docling 引擎")
+                if not formula_model_installed(configured_model_dir(self.settings)):
+                    raise ApiError(
+                        400,
+                        "formula_model_missing",
+                        "公式识别需要先下载 Docling 公式识别模型，请先在系统页下载后再重试",
+                    )
+            for key in ("skip_pages", "drop_pages", "max_pages", "formula"):
                 if updates.get(key) is not None:
                     job["options"][key] = updates[key]
             self._write_worker_spec(job)
@@ -953,6 +981,7 @@ def create_jobs_router(manager: JobManager) -> APIRouter:
                 max_pages=int(form.get("max_pages") or 0),
                 no_images=str(form.get("no_images") or "false").lower() == "true",
                 no_tables=str(form.get("no_tables") or "false").lower() == "true",
+                formula=str(form.get("formula") or "false").lower() == "true",
                 chapter_split=str(form.get("chapter_split") or "auto"),
                 fixed_chapter_pages=int(form.get("fixed_chapter_pages") or 20),
                 page_header_footer=str(form.get("page_header_footer") or "auto"),

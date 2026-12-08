@@ -55,6 +55,7 @@ def _build_options(spec: dict[str, Any], job_dir: Path) -> ConvertOptions:
         max_pages=int(spec.get("max_pages", 0)),
         no_images=bool(spec.get("no_images", False)),
         no_tables=bool(spec.get("no_tables", False)),
+        formula=bool(spec.get("formula", False)),
         chapter_split=spec.get("chapter_split", "auto"),
         fixed_chapter_pages=int(spec.get("fixed_chapter_pages", 20)),
         page_header_footer=spec.get("page_header_footer", "auto"),
