@@ -34,6 +34,8 @@ export interface JobOptions {
   chapter_split: ChapterSplit
   fixed_chapter_pages: number
   page_header_footer: HeaderFooterMode
+  skip_pages: string
+  drop_pages: string
   max_pages: number
   no_images: boolean
   no_tables: boolean

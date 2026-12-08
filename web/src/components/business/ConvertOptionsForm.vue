@@ -118,6 +118,14 @@ function onMaxPages(value: unknown): void {
   setOption('max_pages', toInteger(value, 0))
 }
 
+function onSkipPages(value: string): void {
+  setOption('skip_pages', value)
+}
+
+function onDropPages(value: string): void {
+  setOption('drop_pages', value)
+}
+
 function onAllowRemote(value: unknown): void {
   setOption('allow_remote', Boolean(value))
 }
@@ -236,6 +244,24 @@ function onNoTables(value: unknown): void {
           placeholder="0 表示全部"
           :disabled="disabled"
           @update:model-value="onMaxPages"
+        />
+        <v-text-field
+          :model-value="options.skip_pages"
+          label="跳过识别的页"
+          placeholder="如 1,2,15，逗号分隔"
+          hint="这些页不识别，直接以图片写入"
+          persistent-hint
+          :disabled="disabled"
+          @update:model-value="onSkipPages"
+        />
+        <v-text-field
+          :model-value="options.drop_pages"
+          label="删除的页"
+          placeholder="如 3,4，逗号分隔"
+          hint="这些页不会出现在 EPUB 中"
+          persistent-hint
+          :disabled="disabled"
+          @update:model-value="onDropPages"
         />
         <div class="convert-form__full convert-form__checks">
           <v-checkbox

@@ -16,6 +16,8 @@ export function defaultConvertForm(): ConvertFormValue {
       chapter_split: 'auto',
       fixed_chapter_pages: 20,
       page_header_footer: 'auto',
+      skip_pages: '',
+      drop_pages: '',
       max_pages: 0,
       no_images: false,
       no_tables: false,

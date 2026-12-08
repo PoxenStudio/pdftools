@@ -30,7 +30,7 @@ from backend.config import (
     DEFAULT_UPLOAD_TTL_HOURS,
 )
 from backend.detect import engine_availability, local_engine_ready, models_installed
-from backend.pdf.loader import PdfLoader
+from backend.pdf.loader import PdfLoader, parse_page_selection
 
 LOGGER = logging.getLogger("api.jobs")
 STATUSES = {"queued", "running", "canceling", "succeeded", "partial", "failed", "canceled"}
@@ -106,6 +106,8 @@ class JobOptionsIn(BaseModel):
     chapter_split: str = "auto"
     fixed_chapter_pages: int = 20
     page_header_footer: str = "auto"
+    skip_pages: str = ""
+    drop_pages: str = ""
 
 
 class JobCreateIn(BaseModel):
@@ -133,6 +135,7 @@ def _validate_options(
     options: dict[str, Any],
     settings: SettingsManager,
     source: Path | None = None,
+    page_count: int = 0,
 ) -> str:
     engine = options["engine"]
     if engine not in ENGINES:
@@ -151,6 +154,14 @@ def _validate_options(
         raise ApiError(400, "invalid_fixed_chapter_pages", "每章页数必须在 1~100 之间")
     if options["page_header_footer"] not in {"auto", "strip", "keep"}:
         raise ApiError(400, "invalid_header_footer", "页眉页脚选项不在允许范围内")
+    if page_count > 0:
+        try:
+            parse_page_selection(options.get("skip_pages", ""), page_count)
+            dropped = parse_page_selection(options.get("drop_pages", ""), page_count)
+        except ValueError as exc:
+            raise ApiError(400, "invalid_page_selection", str(exc)) from exc
+        if len(dropped) >= page_count:
+            raise ApiError(400, "all_pages_dropped", "不能删除全部页面")
 
     effective = engine if engine != "auto" else settings.data.get("default_engine", "auto")
     if effective in {"openai", "deepseek-ocr"}:
@@ -350,6 +361,8 @@ class JobManager:
             "chapter_split": options["chapter_split"],
             "fixed_chapter_pages": options["fixed_chapter_pages"],
             "page_header_footer": options["page_header_footer"],
+            "skip_pages": options["skip_pages"],
+            "drop_pages": options["drop_pages"],
             "max_pages": options["max_pages"],
             "no_images": options["no_images"],
             "no_tables": options["no_tables"],
@@ -390,6 +403,8 @@ class JobManager:
                 "chapter_split": options["chapter_split"],
                 "fixed_chapter_pages": options["fixed_chapter_pages"],
                 "page_header_footer": options["page_header_footer"],
+                "skip_pages": options["skip_pages"],
+                "drop_pages": options["drop_pages"],
                 "max_pages": options["max_pages"],
                 "no_images": options["no_images"],
                 "no_tables": options["no_tables"],
@@ -429,7 +444,7 @@ class JobManager:
         info = files[payload.file_index]
         options = payload.options.model_dump()
         source = self.store.upload_dir(payload.upload_id) / f"{payload.file_index + 1:04d}.pdf"
-        engine = _validate_options(options, self.settings, source)
+        engine = _validate_options(options, self.settings, source, int(info["pages"]))
         metadata = payload.metadata.model_dump()
 
         job = self._new_job(
@@ -489,7 +504,7 @@ class JobManager:
             if info["encrypted"]:
                 raise ApiError(400, "encrypted_pdf", "加密 PDF 暂不支持转换")
             options = payload.options.model_dump()
-            engine = _validate_options(options, self.settings, target)
+            engine = _validate_options(options, self.settings, target, info["pages"])
             metadata = payload.metadata.model_dump()
             job = self._new_job(name, size, info["pages"], engine, options, metadata, job_id=job_id)
             (job_dir / "workdir").mkdir(parents=True, exist_ok=True)
@@ -910,6 +925,8 @@ def create_jobs_router(manager: JobManager) -> APIRouter:
                 chapter_split=str(form.get("chapter_split") or "auto"),
                 fixed_chapter_pages=int(form.get("fixed_chapter_pages") or 20),
                 page_header_footer=str(form.get("page_header_footer") or "auto"),
+                skip_pages=str(form.get("skip_pages") or ""),
+                drop_pages=str(form.get("drop_pages") or ""),
             )
             metadata = MetadataIn(
                 title=str(form.get("title") or ""),

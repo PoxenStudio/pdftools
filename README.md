@@ -132,6 +132,10 @@ pdftools serve --host 127.0.0.1 --port 8080 --data-dir ./data
 | `--no-images` / `--no-tables` | 关 | 排障用，关闭插图或表格 |
 | `--chapter-split` | `auto` | `auto` / `heading` / `regex` / `fixed` |
 | `--page-header-footer` | `auto` | `auto` / `strip` / `keep` |
+| `--skip-pages` | 空 | 不识别、直接以图片写入的页码，逗号分隔，支持负数从末页计数 |
+| `--drop-pages` | 空 | 删除的页码，逗号分隔，支持负数从末页计数 |
+
+跳过的页和识别失败的页会渲染成 WebP 图片写入对应章节，适合封面、插图等没有文字或识别异常的页面。
 
 退出码：`0` 成功，`2` 参数错误，`3` 没有可用引擎，`4` 全部页面失败，`5` EPUB 写出或自检失败，`6` 部分页面失败但已产出 EPUB，`7` PDF 工具失败，`130` 用户中断。
 

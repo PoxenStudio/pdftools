@@ -35,4 +35,6 @@ class ConvertOptions:
     chapter_split: str = "auto"
     fixed_chapter_pages: int = 20
     page_header_footer: str = "auto"
+    skip_pages: str = ""
+    drop_pages: str = ""
     log_level: str = "INFO"

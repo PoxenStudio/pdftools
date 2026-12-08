@@ -54,6 +54,8 @@ def build_parser() -> argparse.ArgumentParser:
     convert_parser.add_argument("--chapter-split", default="auto", choices=["auto", "heading", "regex", "fixed"])
     convert_parser.add_argument("--fixed-chapter-pages", type=int, default=20)
     convert_parser.add_argument("--page-header-footer", default="auto", choices=["auto", "strip", "keep"])
+    convert_parser.add_argument("--skip-pages", default="", help="不识别、直接以图片保留的页码，逗号分隔")
+    convert_parser.add_argument("--drop-pages", default="", help="删除的页码，逗号分隔")
     convert_parser.add_argument("--log-level", default="INFO")
     convert_parser.set_defaults(handler=_handle_convert)
 
@@ -130,6 +132,8 @@ def _handle_convert(args: argparse.Namespace) -> int:
         chapter_split=args.chapter_split,
         fixed_chapter_pages=args.fixed_chapter_pages,
         page_header_footer=args.page_header_footer,
+        skip_pages=args.skip_pages,
+        drop_pages=args.drop_pages,
         log_level=args.log_level,
     )
     result = convert(options)

@@ -10,8 +10,8 @@ from backend.engines import build_engine_chain
 from backend.engines.base import Engine, PageArtifact, PageInput
 from backend.epub.builder import EpubResult, build_epub
 from backend.epub.metadata import resolve_metadata
-from backend.errors import AllPagesFailed, EngineUnavailable
-from backend.pdf.loader import PagePlan, PdfLoader
+from backend.errors import AllPagesFailed, EngineUnavailable, UsageError
+from backend.pdf.loader import PagePlan, PdfLoader, parse_page_selection
 from backend.pdf.preprocess import PreprocessOptions, preprocess_image
 from backend.pdf.render import render_page_image
 from backend.postprocess.chapters import repair_chapter_headings, split_chapters
@@ -55,6 +55,8 @@ def _run_key(options: ConvertOptions, engine_name: str, engine_version: str) -> 
         "preprocess": _preprocess_options().__dict__,
         "images": not options.no_images,
         "tables": not options.no_tables,
+        "skip_pages": options.skip_pages,
+        "drop_pages": options.drop_pages,
     }
     return build_run_key(options.input_path, params)
 
@@ -79,6 +81,16 @@ def _ocr_page(
             text=plan.text,
         )
     )
+
+
+def _page_image_markdown(
+    loader: PdfLoader, plan: PagePlan, workdir: Workdir, options: ConvertOptions
+) -> str:
+    image = render_page_image(loader.page(plan.page_number), options.dpi)
+    image = preprocess_image(image, _preprocess_options())
+    name = f"page_{plan.page_number:04d}.webp"
+    image.save(workdir.assets_dir / name, format="WEBP", quality=85)
+    return f"![插图](assets/{name})"
 
 
 def _convert_with_retry(
@@ -141,6 +153,14 @@ def convert(options: ConvertOptions, progress: ProgressCallback | None = None) -
         plans = loader.plan(options.max_pages)
         if not plans:
             raise AllPagesFailed("pdf has no pages")
+        try:
+            skipped = parse_page_selection(options.skip_pages, loader.page_count)
+            dropped = parse_page_selection(options.drop_pages, loader.page_count)
+        except ValueError as exc:
+            raise UsageError(str(exc)) from exc
+        plans = [plan for plan in plans if plan.page_number not in dropped]
+        if not plans:
+            raise AllPagesFailed("all pages were removed by drop_pages")
         engines = (
             build_engine_chain(options.engine, options.allow_remote, options.fallback)
             if any(plan.needs_ocr for plan in plans)
@@ -159,12 +179,16 @@ def convert(options: ConvertOptions, progress: ProgressCallback | None = None) -
                 "dpi": options.dpi,
                 "lang": options.lang,
                 "max_pages": options.max_pages,
+                "skip_pages": options.skip_pages,
+                "drop_pages": options.drop_pages,
             }
         )
         report = Report(input=str(options.input_path), engine=engine_name)
         completed = workdir.completed_pages() if options.resume else set()
         old_records = {int(record["page"]): record for record in workdir.read_records()}
         consecutive_failures = 0
+        ocr_attempted = 0
+        ocr_succeeded = 0
 
         for index, plan in enumerate(plans, start=1):
             if plan.page_number in completed:
@@ -174,73 +198,133 @@ def convert(options: ConvertOptions, progress: ProgressCallback | None = None) -
                     progress(index, len(plans), record)
                 continue
             page_started = time.monotonic()
-            try:
-                if plan.needs_ocr:
-                    if not engines:
-                        raise EngineUnavailable("ocr engine is not available")
-                    artifact = _convert_with_fallback(engines, loader, plan, workdir, options)
-                    markdown = artifact.markdown
-                    record = PageRecord(
-                        page=plan.page_number,
-                        engine=artifact.engine,
-                        sec=artifact.seconds,
-                        chars=len(markdown),
-                        tables=artifact.tables,
-                        images=artifact.images,
-                        headings=artifact.headings,
-                        status=artifact.status,
-                        error=artifact.error,
-                    )
-                else:
-                    markdown = plan.text.strip()
-                    record = PageRecord(
-                        page=plan.page_number,
-                        engine="text",
-                        sec=time.monotonic() - page_started,
-                        chars=len(markdown),
-                        tables=0,
-                        images=0,
-                        headings=0,
-                    )
-                workdir.write_page(plan.page_number, markdown)
-                workdir.append_record(record.to_dict())
-                report.add(record)
-                consecutive_failures = 0
-                LOGGER.info(
-                    "[%s/%s] page=%s engine=%s %.1fs tables=%s images=%s",
-                    index,
-                    len(plans),
-                    plan.page_number,
-                    record.engine,
-                    record.sec,
-                    record.tables,
-                    record.images,
-                )
-            except Exception as exc:
-                consecutive_failures += 1
+            markdown: str | None = None
+            record: PageRecord | None = None
+            if plan.page_number in skipped:
+                markdown = _page_image_markdown(loader, plan, workdir, options)
                 record = PageRecord(
                     page=plan.page_number,
-                    engine=engine_name,
+                    engine="image",
                     sec=time.monotonic() - page_started,
                     chars=0,
                     tables=0,
-                    images=0,
-                    status="failed",
-                    error=str(exc),
+                    images=1,
                 )
-                workdir.append_record(record.to_dict())
-                report.add(record)
-                LOGGER.warning(
-                    "page_failed page=%s consecutive=%s reason=%s",
-                    plan.page_number,
-                    consecutive_failures,
-                    exc,
+                LOGGER.info("page_skipped page=%s reason=skip_pages", plan.page_number)
+            else:
+                try:
+                    if plan.needs_ocr:
+                        if not engines:
+                            raise EngineUnavailable("ocr engine is not available")
+                        ocr_attempted += 1
+                        artifact = _convert_with_fallback(engines, loader, plan, workdir, options)
+                        ocr_succeeded += 1
+                        if artifact.markdown.strip():
+                            markdown = artifact.markdown
+                            record = PageRecord(
+                                page=plan.page_number,
+                                engine=artifact.engine,
+                                sec=artifact.seconds,
+                                chars=len(markdown),
+                                tables=artifact.tables,
+                                images=artifact.images,
+                                headings=artifact.headings,
+                                status=artifact.status,
+                                error=artifact.error,
+                            )
+                        else:
+                            LOGGER.info(
+                                "page_image_fallback page=%s reason=empty_text",
+                                plan.page_number,
+                            )
+                    else:
+                        markdown = plan.text.strip()
+                        record = PageRecord(
+                            page=plan.page_number,
+                            engine="text",
+                            sec=time.monotonic() - page_started,
+                            chars=len(markdown),
+                            tables=0,
+                            images=0,
+                            headings=0,
+                        )
+                except Exception as exc:
+                    fallback_error: Exception | None = None
+                    try:
+                        markdown = _page_image_markdown(loader, plan, workdir, options)
+                        record = PageRecord(
+                            page=plan.page_number,
+                            engine="image",
+                            sec=time.monotonic() - page_started,
+                            chars=0,
+                            tables=0,
+                            images=1,
+                        )
+                    except Exception as fallback_exc:
+                        fallback_error = fallback_exc
+                    if fallback_error is None:
+                        LOGGER.warning(
+                            "page_image_fallback page=%s reason=%s", plan.page_number, exc
+                        )
+                        consecutive_failures += 1
+                        if consecutive_failures > MAX_CONSECUTIVE_FAILURES:
+                            raise AllPagesFailed("too many consecutive page failures")
+                    else:
+                        consecutive_failures += 1
+                        record = PageRecord(
+                            page=plan.page_number,
+                            engine=engine_name,
+                            sec=time.monotonic() - page_started,
+                            chars=0,
+                            tables=0,
+                            images=0,
+                            status="failed",
+                            error=str(exc),
+                        )
+                        workdir.append_record(record.to_dict())
+                        report.add(record)
+                        LOGGER.warning(
+                            "page_failed page=%s consecutive=%s reason=%s fallback=%s",
+                            plan.page_number,
+                            consecutive_failures,
+                            exc,
+                            fallback_error,
+                        )
+                        if consecutive_failures > MAX_CONSECUTIVE_FAILURES:
+                            raise AllPagesFailed("too many consecutive page failures")
+                        if progress:
+                            progress(index, len(plans), record)
+                        continue
+            if record is None:
+                markdown = _page_image_markdown(loader, plan, workdir, options)
+                record = PageRecord(
+                    page=plan.page_number,
+                    engine="image",
+                    sec=time.monotonic() - page_started,
+                    chars=0,
+                    tables=0,
+                    images=1,
                 )
-                if consecutive_failures > MAX_CONSECUTIVE_FAILURES:
-                    raise AllPagesFailed("too many consecutive page failures")
+            workdir.write_page(plan.page_number, markdown or "")
+            workdir.append_record(record.to_dict())
+            report.add(record)
+            consecutive_failures = 0
+            LOGGER.info(
+                "[%s/%s] page=%s engine=%s %.1fs tables=%s images=%s",
+                index,
+                len(plans),
+                plan.page_number,
+                record.engine,
+                record.sec,
+                record.tables,
+                record.images,
+            )
             if progress:
                 progress(index, len(plans), record)
 
+        if ocr_attempted and not ocr_succeeded:
+            report.elapsed_sec = time.monotonic() - started
+            raise AllPagesFailed("all pages failed")
         if report.ok_pages == 0:
             report.elapsed_sec = time.monotonic() - started
             raise AllPagesFailed("all pages failed")

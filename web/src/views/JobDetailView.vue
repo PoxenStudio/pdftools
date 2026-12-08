@@ -154,6 +154,8 @@ const optionRows = computed(() => {
     { label: '目录层级', value: `${options.toc_depth} 级` },
     { label: '章节切分', value: SPLIT_LABELS[options.chapter_split] },
     { label: '页眉页脚', value: HEADER_FOOTER_LABELS[options.page_header_footer] },
+    { label: '跳过识别', value: options.skip_pages || '无' },
+    { label: '删除页面', value: options.drop_pages || '无' },
     { label: '处理页数', value: options.max_pages > 0 ? `前 ${options.max_pages} 页` : '全部' },
     { label: '远程接口', value: options.allow_remote ? '允许' : '不允许' },
   ]

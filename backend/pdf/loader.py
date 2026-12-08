@@ -48,6 +48,27 @@ def plan_page(page: fitz.Page, page_number: int) -> PagePlan:
     )
 
 
+def parse_page_selection(spec: str, page_count: int) -> set[int]:
+    text = (spec or "").strip()
+    if not text:
+        return set()
+    pages: set[int] = set()
+    for token in (item.strip() for item in text.split(",")):
+        if not token:
+            continue
+        try:
+            number = int(token)
+        except ValueError as exc:
+            raise ValueError(f"页码格式不正确：{token}") from exc
+        if number == 0:
+            raise ValueError("页码不能为 0")
+        page = number if number > 0 else page_count + number + 1
+        if not 1 <= page <= page_count:
+            raise ValueError(f"页码超出范围：{token}（共 {page_count} 页）")
+        pages.add(page)
+    return pages
+
+
 class PdfLoader:
     def __init__(self, path: Path) -> None:
         self.path = Path(path).expanduser()

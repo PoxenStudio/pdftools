@@ -58,6 +58,8 @@ def _build_options(spec: dict[str, Any], job_dir: Path) -> ConvertOptions:
         chapter_split=spec.get("chapter_split", "auto"),
         fixed_chapter_pages=int(spec.get("fixed_chapter_pages", 20)),
         page_header_footer=spec.get("page_header_footer", "auto"),
+        skip_pages=spec.get("skip_pages", ""),
+        drop_pages=spec.get("drop_pages", ""),
         log_level=spec.get("log_level", "INFO"),
     )
 
