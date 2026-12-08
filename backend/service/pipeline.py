@@ -69,7 +69,7 @@ def _ocr_page(
     image = render_page_image(loader.page(plan.page_number), options.dpi)
     image = preprocess_image(image, _preprocess_options())
     image_path = workdir.page_image_path(plan.page_number)
-    image.save(image_path, format="PNG")
+    image.save(image_path, format="PNG", dpi=(options.dpi, options.dpi))
     return engine.convert(
         PageInput(
             page_number=plan.page_number,
