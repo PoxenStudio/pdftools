@@ -39,6 +39,7 @@ export interface JobOptions {
   max_pages: number
   no_images: boolean
   no_tables: boolean
+  formula: boolean
 }
 
 export interface JobOptionsInput extends JobOptions {

@@ -40,7 +40,8 @@ class DoclingEngine:
     name = "docling"
 
     def __init__(self) -> None:
-        self._converter = None
+        self._converters: dict[bool, object] = {}
+        self._formula_warned = False
 
     @property
     def version(self) -> str:
@@ -59,7 +60,7 @@ class DoclingEngine:
         )
         return root if all(path.is_dir() for path in required) else None
 
-    def _build_converter(self):
+    def _build_converter(self, formula: bool = False):
         activate_engine_venv("DOCLING_VENV", "/opt/venv/docling")
         from docling.datamodel.base_models import InputFormat
         from docling.datamodel.pipeline_options import (
@@ -76,6 +77,7 @@ class DoclingEngine:
         pipeline_options = PdfPipelineOptions()
         pipeline_options.do_ocr = True
         pipeline_options.do_table_structure = True
+        pipeline_options.do_formula_enrichment = formula
         pipeline_options.table_structure_options.mode = TableFormerMode.ACCURATE
         pipeline_options.generate_picture_images = True
         artifacts_path = self._artifacts_path()
@@ -110,17 +112,25 @@ class DoclingEngine:
             saved.append(target)
         return saved
 
-    def _converter_instance(self):
-        if self._converter is None:
-            LOGGER.info("docling_converter_init")
-            self._converter = self._build_converter()
-        return self._converter
+    def _formula_ready(self) -> bool:
+        root = Path(os.environ.get("OCR_MODEL_DIR", str(DEFAULT_MODEL_DIR))).expanduser() / "docling"
+        return (root / "docling-project--CodeFormulaV2").is_dir()
+
+    def _converter_instance(self, formula: bool):
+        if formula not in self._converters:
+            LOGGER.info("docling_converter_init formula=%s", formula)
+            self._converters[formula] = self._build_converter(formula)
+        return self._converters[formula]
 
     def convert(self, page: PageInput) -> PageArtifact:
         if not self.is_available():
             raise EngineUnavailable("docling is not installed")
         started = time.monotonic()
-        converter = self._converter_instance()
+        formula = page.formula and self._formula_ready()
+        if page.formula and not formula and not self._formula_warned:
+            LOGGER.warning("docling_formula_model_missing disabled=true")
+            self._formula_warned = True
+        converter = self._converter_instance(formula)
         result = None
         document = None
         try:

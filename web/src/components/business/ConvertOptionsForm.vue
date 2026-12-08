@@ -141,6 +141,10 @@ function onNoImages(value: unknown): void {
 function onNoTables(value: unknown): void {
   setOption('no_tables', Boolean(value))
 }
+
+function onFormula(value: unknown): void {
+  setOption('formula', Boolean(value))
+}
 </script>
 
 <template>
@@ -292,7 +296,18 @@ function onNoTables(value: unknown): void {
             :disabled="disabled"
             @update:model-value="onNoTables"
           />
+          <v-checkbox
+            :model-value="options.formula"
+            label="开启公式识别"
+            hide-details
+            density="compact"
+            :disabled="disabled"
+            @update:model-value="onFormula"
+          />
         </div>
+        <p class="convert-form__hint convert-form__full">
+          公式识别默认关闭，开启后需要先下载 Docling 公式模型；关闭时公式区域输出占位符。
+        </p>
       </div>
     </div>
 

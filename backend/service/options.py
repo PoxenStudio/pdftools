@@ -32,6 +32,7 @@ class ConvertOptions:
     max_pages: int = 0
     no_images: bool = False
     no_tables: bool = False
+    formula: bool = False
     chapter_split: str = "auto"
     fixed_chapter_pages: int = 20
     page_header_footer: str = "auto"

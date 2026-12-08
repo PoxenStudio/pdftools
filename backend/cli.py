@@ -51,6 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
     convert_parser.add_argument("--max-pages", type=int, default=0)
     convert_parser.add_argument("--no-images", action="store_true")
     convert_parser.add_argument("--no-tables", action="store_true")
+    convert_parser.add_argument("--formula", action="store_true")
     convert_parser.add_argument("--chapter-split", default="auto", choices=["auto", "heading", "regex", "fixed"])
     convert_parser.add_argument("--fixed-chapter-pages", type=int, default=20)
     convert_parser.add_argument("--page-header-footer", default="auto", choices=["auto", "strip", "keep"])
@@ -129,6 +130,7 @@ def _handle_convert(args: argparse.Namespace) -> int:
         max_pages=args.max_pages,
         no_images=args.no_images,
         no_tables=args.no_tables,
+        formula=args.formula,
         chapter_split=args.chapter_split,
         fixed_chapter_pages=args.fixed_chapter_pages,
         page_header_footer=args.page_header_footer,

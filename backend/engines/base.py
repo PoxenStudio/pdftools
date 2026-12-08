@@ -31,6 +31,7 @@ class PageInput:
     assets_dir: Path
     lang: str
     text: str = ""
+    formula: bool = False
 
 
 @dataclass

@@ -33,6 +33,7 @@ class ModelEntry:
     license: str
     files: tuple[ModelFile, ...]
     root: str = ""
+    optional: bool = False
 
     @property
     def size(self) -> int:
@@ -133,6 +134,93 @@ MODELS: tuple[ModelEntry, ...] = (
                 source="onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx",
                 path="RapidOcr/PP-OCRv6_rec_small.onnx",
                 revision="v3.10.0",
+            ),
+        ),
+    ),
+    ModelEntry(
+        id="docling-formula",
+        engine="docling",
+        label="Docling 公式识别模型（可选，开启公式识别时使用）",
+        license="CDLA-Permissive-2.0",
+        root="docling",
+        optional=True,
+        files=(
+            ModelFile(
+                name="formula_model.safetensors",
+                size=630_993_616,
+                repo="docling-project/CodeFormulaV2",
+                source="model.safetensors",
+                path="docling-project--CodeFormulaV2/model.safetensors",
+            ),
+            ModelFile(
+                name="formula_config.json",
+                size=2_638,
+                repo="docling-project/CodeFormulaV2",
+                source="config.json",
+                path="docling-project--CodeFormulaV2/config.json",
+            ),
+            ModelFile(
+                name="formula_generation_config.json",
+                size=169,
+                repo="docling-project/CodeFormulaV2",
+                source="generation_config.json",
+                path="docling-project--CodeFormulaV2/generation_config.json",
+            ),
+            ModelFile(
+                name="formula_preprocessor_config.json",
+                size=486,
+                repo="docling-project/CodeFormulaV2",
+                source="preprocessor_config.json",
+                path="docling-project--CodeFormulaV2/preprocessor_config.json",
+            ),
+            ModelFile(
+                name="formula_processor_config.json",
+                size=68,
+                repo="docling-project/CodeFormulaV2",
+                source="processor_config.json",
+                path="docling-project--CodeFormulaV2/processor_config.json",
+            ),
+            ModelFile(
+                name="formula_special_tokens_map.json",
+                size=1_071,
+                repo="docling-project/CodeFormulaV2",
+                source="special_tokens_map.json",
+                path="docling-project--CodeFormulaV2/special_tokens_map.json",
+            ),
+            ModelFile(
+                name="formula_tokenizer.json",
+                size=7_160_031,
+                repo="docling-project/CodeFormulaV2",
+                source="tokenizer.json",
+                path="docling-project--CodeFormulaV2/tokenizer.json",
+            ),
+            ModelFile(
+                name="formula_tokenizer_config.json",
+                size=24_952,
+                repo="docling-project/CodeFormulaV2",
+                source="tokenizer_config.json",
+                path="docling-project--CodeFormulaV2/tokenizer_config.json",
+            ),
+            ModelFile(
+                name="formula_vocab.json",
+                size=1_612_747,
+                repo="docling-project/CodeFormulaV2",
+                source="vocab.json",
+                path="docling-project--CodeFormulaV2/vocab.json",
+            ),
+            ModelFile(
+                name="formula_added_tokens.json",
+                size=975,
+                repo="docling-project/CodeFormulaV2",
+                source="added_tokens.json",
+                path="docling-project--CodeFormulaV2/added_tokens.json",
+            ),
+            ModelFile(
+                name="formula_chat_template.json",
+                size=422,
+                repo="docling-project/CodeFormulaV2",
+                source="chat_template.json",
+                path="docling-project--CodeFormulaV2/chat_template.json",
             ),
         ),
     ),
