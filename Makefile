@@ -1,4 +1,4 @@
-.PHONY: all web web-install docker build setup-multiarch build-multiarch push serve clean wheels wheels-force
+.PHONY: all web web-install docker build setup-multiarch build-multiarch push serve clean wheels wheels-force pdfcpu pdfcpu-amd64 pdfcpu-arm64
 
 VER := $(shell git branch --show-current | tr '/' '-')
 ifeq ($(VER),)
@@ -12,6 +12,7 @@ PLATFORM ?= linux/$(shell if [ "$(ARCH)" = "x86_64" ]; then echo "amd64"; elif [
 REGISTRY ?= docker.1ms.run
 PACKAGES_DIR ?= packages
 PIP_CACHE_DIR ?= $(CURDIR)/.cache/pip
+PDFCPU_PLATFORM ?= $(patsubst linux/%,%,$(PLATFORM))
 WHEELS_IMAGE ?= $(REGISTRY)/python:3.12-slim-bookworm
 PDFCPU_VERSION ?= v0.16.4
 PDFCPU_BASE_URL ?=
@@ -53,13 +54,42 @@ define download_wheels
 		&& pip download --find-links=/wheels --dest /wheels --only-binary=:all: .'
 endef
 
+define download_pdfcpu
+	@dir="$(PACKAGES_DIR)/$(1)/pdfcpu"; \
+	arch="$(2)"; \
+	base_url="$(or $(PDFCPU_BASE_URL),https://github.com/pdfcpu/pdfcpu/releases/download/$(PDFCPU_VERSION))"; \
+	archive="pdfcpu_$(patsubst v%,%,$(PDFCPU_VERSION))_Linux_$${arch}.tar.xz"; \
+	mkdir -p "$$dir"; \
+	if [ -s "$$dir/$$archive" ] && [ -s "$$dir/checksums.txt" ]; then \
+		echo "pdfcpu $$archive 已缓存: $$dir"; \
+		exit 0; \
+	fi; \
+	if command -v sha256sum >/dev/null 2>&1; then sum="sha256sum"; else sum="shasum -a 256"; fi; \
+	if curl -fsSL --retry 5 --retry-all-errors -o "$$dir/checksums.txt" "$$base_url/checksums.txt" \
+		&& curl -fsSL --retry 5 --retry-all-errors -o "$$dir/$$archive" "$$base_url/$$archive" \
+		&& (cd "$$dir" && grep " $$archive$$" checksums.txt | $$sum -c -); then \
+		echo "pdfcpu $$archive 已缓存: $$dir"; \
+	else \
+		rm -f "$$dir/$$archive"; \
+		echo "警告: pdfcpu 下载失败，构建镜像时将再尝试一次" >&2; \
+	fi
+endef
+
+pdfcpu: pdfcpu-$(PDFCPU_PLATFORM)
+
+pdfcpu-amd64:
+	$(call download_pdfcpu,amd64,x86_64)
+
+pdfcpu-arm64:
+	$(call download_pdfcpu,arm64,arm64)
+
 web-install:
 	cd web && npm ci
 
 web: web-install
 	cd web && npm run build
 
-docker:
+docker: pdfcpu
 	docker build --pull --platform=$(PLATFORM) $(BUILD_ARGS) -f Dockerfile -t $(IMAGE):latest -t $(IMAGE):$(VER) --target production .
 
 build: docker
@@ -69,7 +99,7 @@ setup-multiarch:
 	docker buildx create --use --name $(BUILDER) || docker buildx use $(BUILDER)
 	docker buildx inspect $(BUILDER) --bootstrap
 
-build-multiarch:
+build-multiarch: pdfcpu-amd64 pdfcpu-arm64
 	docker buildx build --pull --platform=linux/amd64,linux/arm64 \
 		--builder $(BUILDER) $(BUILD_ARGS) \
 		-f Dockerfile -t $(IMAGE):latest -t $(IMAGE):$(VER) \

@@ -27,7 +27,8 @@ RUN apt-get update \
     && setcap cap_net_bind_service=+ep "$(readlink -f /usr/local/bin/python)" \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
 COPY docker/pip-install.sh /usr/local/bin/pip-install
-RUN set -eux; \
+RUN --mount=type=bind,from=wheel-cache,source=/wheels,target=/wheels \
+    set -eux; \
     case "${TARGETARCH:-$(uname -m)}" in \
         amd64|x86_64) pdfcpu_arch=x86_64 ;; \
         arm64|aarch64) pdfcpu_arch=arm64 ;; \
@@ -35,9 +36,15 @@ RUN set -eux; \
     esac; \
     base_url="${PDFCPU_BASE_URL:-https://github.com/pdfcpu/pdfcpu/releases/download/${PDFCPU_VERSION}}"; \
     archive="pdfcpu_${PDFCPU_VERSION#v}_Linux_${pdfcpu_arch}.tar.xz"; \
+    cache_dir=/wheels/pdfcpu; \
     mkdir -p /tmp/pdfcpu; \
-    curl -fsSL --http1.1 --retry 5 --retry-all-errors -o /tmp/pdfcpu/checksums.txt "${base_url}/checksums.txt"; \
-    curl -fsSL --http1.1 --retry 5 --retry-all-errors -o "/tmp/pdfcpu/${archive}" "${base_url}/${archive}"; \
+    if [ -f "${cache_dir}/${archive}" ] && [ -f "${cache_dir}/checksums.txt" ]; then \
+        cp "${cache_dir}/checksums.txt" /tmp/pdfcpu/checksums.txt; \
+        cp "${cache_dir}/${archive}" "/tmp/pdfcpu/${archive}"; \
+    else \
+        curl -fsSL --http1.1 --retry 5 --retry-all-errors -o /tmp/pdfcpu/checksums.txt "${base_url}/checksums.txt"; \
+        curl -fsSL --http1.1 --retry 5 --retry-all-errors -o "/tmp/pdfcpu/${archive}" "${base_url}/${archive}"; \
+    fi; \
     (cd /tmp/pdfcpu && grep " ${archive}\$" checksums.txt | sha256sum -c -); \
     tar -xJf "/tmp/pdfcpu/${archive}" -C /tmp/pdfcpu; \
     install -m 0755 "$(find /tmp/pdfcpu -type f -name pdfcpu | head -n 1)" /usr/local/bin/pdfcpu; \

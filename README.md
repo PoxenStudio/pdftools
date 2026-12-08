@@ -311,6 +311,16 @@ make wheels         # 当前构建平台
 
 Dockerfile 通过 BuildKit bind mount 使用对应目录，不会把 wheel 写进最终镜像；目录为空时仍会回退到 PyPI。
 
+pdfcpu 同样可以按平台预先下载，`make docker` 会自动检查缓存：
+
+```bash
+make pdfcpu         # 当前构建平台，保存到 packages/<arch>/pdfcpu
+make pdfcpu-amd64   # 只下载 amd64
+make pdfcpu-arm64   # 只下载 arm64
+```
+
+本地没有缓存时，Docker 构建仍会从 GitHub release 下载，可用 `PDFCPU_BASE_URL` 指向镜像站。
+
 ## 开发与测试
 
 ```bash
