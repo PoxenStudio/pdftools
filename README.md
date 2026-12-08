@@ -2,7 +2,7 @@
 
 把扫描 PDF 转成可读、可搜索的 EPUB3，同时提供一组常用 PDF 工具和内置 WebUI。
 
-产品主页：https://mybooks.top
+![mainui](docs/main_ui.png)
 
 ## 功能
 
@@ -25,7 +25,7 @@
 make docker
 
 mkdir -p data
-docker run -d --name pdftools -p 80:80 \
+docker run -d --name pdftools -p 8080:80 \
   -v "$PWD/data:/data" \
   poxenstudio/pdftools:latest
 ```
@@ -37,7 +37,7 @@ services:
   pdftools:
     image: poxenstudio/pdftools:latest
     ports:
-      - "80:80"
+      - "8080:80"
     volumes:
       - ./data:/data
     restart: unless-stopped
