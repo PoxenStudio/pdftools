@@ -25,7 +25,7 @@
 make docker
 
 mkdir -p data
-docker run -d --name pdftools -p 80:8080 \
+docker run -d --name pdftools -p 80:80 \
   -v "$PWD/data:/data" \
   poxenstudio/pdftools:latest
 ```
@@ -37,7 +37,7 @@ services:
   pdftools:
     image: poxenstudio/pdftools:latest
     ports:
-      - "80:8080"
+      - "80:80"
     volumes:
       - ./data:/data
     restart: unless-stopped
@@ -47,7 +47,7 @@ services:
 docker compose up -d
 ```
 
-启动后打开 http://127.0.0.1 。任务和产物、日志、模型统一保存在 `/data` 下：日志在 `/data/logs`，模型在 `/data/models`；`/data` 需要可写才能自动下载模型。镜像内已经预装 Docling、MinerU、pdfcpu 和前端资源。
+容器内服务监听 80 端口，启动后打开 http://127.0.0.1 。任务和产物、日志、模型统一保存在 `/data` 下：日志在 `/data/logs`，模型在 `/data/models`；`/data` 需要可写才能自动下载模型。镜像内已经预装 Docling、MinerU、pdfcpu 和前端资源。
 
 也可以在容器里直接跑命令：
 

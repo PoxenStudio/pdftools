@@ -23,7 +23,8 @@ ARG PDFCPU_VERSION=v0.16.4
 ARG PDFCPU_BASE_URL=
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
-        ca-certificates curl fonts-noto-cjk libgl1 libglib2.0-0 supervisor xz-utils \
+        ca-certificates curl fonts-noto-cjk libcap2-bin libgl1 libglib2.0-0 supervisor xz-utils \
+    && setcap cap_net_bind_service=+ep "$(readlink -f /usr/local/bin/python)" \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
 COPY docker/pip-install.sh /usr/local/bin/pip-install
 RUN set -eux; \
@@ -96,9 +97,9 @@ RUN chmod 0755 /usr/local/bin/docker-entrypoint.sh \
         /etc/supervisor/supervisord.conf \
     && chown -R app:app /data /app
 USER 1000
-EXPOSE 8080
+EXPOSE 80
 VOLUME ["/data"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=3)"
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:80/api/health', timeout=3)"
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["supervisord", "-c", "/etc/supervisor/supervisord.conf", "-n"]

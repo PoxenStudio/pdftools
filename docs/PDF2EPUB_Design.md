@@ -784,7 +784,7 @@ succeeded / partial / failed / canceled ──删除──> 删除产物
 - 卷：`/data` 统一承载任务、产物、日志和模型。
 - 运行用户默认 uid 1000，可用 `--user` 覆盖，避免 NAS 上写出的文件属主不对。
 - 镜像标签：`org.opencontainers.image.vendor=PoxenStudio`、`org.opencontainers.image.title=PDFTools`、`org.opencontainers.image.url=https://mybooks.top`。
-- 镜像默认命令是 `supervisord -c /etc/supervisord.conf -n`，由 supervisord 保活 `python -m backend serve --host 0.0.0.0 --port 8080 --data-dir /data`；`conf/supervisor/backend.conf` COPY 到 `/etc/supervisor/conf.d/`。暴露 8080；`HEALTHCHECK` 请求 `GET /api/health`。
+- 镜像默认命令是 `supervisord -c /etc/supervisord.conf -n`，由 supervisord 保活 `python -m backend serve --host 0.0.0.0 --port 80 --data-dir /data`；`conf/supervisor/backend.conf` COPY 到 `/etc/supervisor/conf.d/`。暴露 80；`HEALTHCHECK` 请求 `GET /api/health`。
 
 ### 组件矩阵
 
@@ -882,12 +882,12 @@ WebUI 启动方式：
 
 ```bash
 docker run -d --name pdftools \
-  -p 8080:8080 \
+  -p 80:80 \
   -v /volume1/pdftools:/data \
   poxenstudio/pdftools:latest
 ```
 
-浏览器打开 `http://<NAS地址>:8080`。默认无鉴权，只应在可信内网暴露。
+浏览器打开 `http://<NAS地址>`。默认无鉴权，只应在可信内网暴露。
 
 CLI 用法不变，覆盖镜像命令即可：
 
@@ -977,7 +977,7 @@ PDF 工具多数是秒级操作；压缩和超大文件合并随页数、图片�
 
 **supervisord 保活**
 
-- 容器 PID 1 用 supervisord，参考 mybooks：只保活 Web 主进程 `python -m backend serve --host 0.0.0.0 --port 8080 --data-dir /data`，`autorestart=true`，崩溃自动拉起。
+- 容器 PID 1 用 supervisord，参考 mybooks：只保活 Web 主进程 `python -m backend serve --host 0.0.0.0 --port 80 --data-dir /data`，`autorestart=true`，崩溃自动拉起。
 - 转换 worker 和工具 worker 是 service 层的子进程，由 service 自己管理，不进 supervisord，避免双重管理导致状态错乱。
 - 配置放 `conf/supervisor/backend.conf`，构建期 COPY 到 `/etc/supervisor/conf.d/`；容器 CMD 改为 `supervisord -c /etc/supervisord.conf -n`。
 - 退出码 130（SIGINT）由主进程正常转发；supervisord 收到 SIGTERM 时先停 Web 进程，worker 随主进程退出。
