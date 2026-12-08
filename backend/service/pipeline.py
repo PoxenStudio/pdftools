@@ -14,7 +14,7 @@ from backend.errors import AllPagesFailed, EngineUnavailable
 from backend.pdf.loader import PagePlan, PdfLoader
 from backend.pdf.preprocess import PreprocessOptions, preprocess_image
 from backend.pdf.render import render_page_image
-from backend.postprocess.chapters import split_chapters
+from backend.postprocess.chapters import repair_chapter_headings, split_chapters
 from backend.postprocess.furniture import strip_furniture
 from backend.postprocess.paragraphs import compact_blank_lines, merge_paragraphs
 from backend.report import PageRecord, Report
@@ -252,6 +252,7 @@ def convert(options: ConvertOptions, progress: ProgressCallback | None = None) -
         ]
         cleaned = strip_furniture(page_texts, options.page_header_footer)
         content = compact_blank_lines(merge_paragraphs("\n\n".join(cleaned)))
+        content = repair_chapter_headings(content)
         workdir.content_path.write_text(content, encoding="utf-8")
         chapters = split_chapters(content, options.chapter_split, options.fixed_chapter_pages)
         metadata = resolve_metadata(options, loader)

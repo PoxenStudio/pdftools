@@ -7,6 +7,12 @@ CHAPTER_PATTERN = re.compile(
     re.IGNORECASE,
 )
 PAGE_MARK = re.compile(r"^<!--\s*page:\s*(\d+)\s*-->\s*$")
+CJK_GAP = re.compile(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])")
+CHAPTER_NO = re.compile(r"^第([一二三四五六七八九十百千0-9]+)([章节卷篇])")
+CHAPTER_BLANK = re.compile(r"^第([章节卷篇])[^\u4e00-\u9fff]*$")
+CHAPTER_NO_UNIT = re.compile(r"^第([一二三四五六七八九十百千0-9]+)[^\u4e00-\u9fff]*$")
+CN_DIGITS = "零一二三四五六七八九"
+CN_UNITS = {"十": 10, "百": 100, "千": 1000}
 
 
 @dataclass
@@ -15,6 +21,63 @@ class Chapter:
     level: int
     markdown: str
     page_start: int = 0
+
+
+def _cn_to_int(text: str) -> int | None:
+    if text.isdigit():
+        return int(text)
+    total = 0
+    number = 0
+    for char in text:
+        if char in CN_DIGITS:
+            number = CN_DIGITS.index(char)
+        elif char in CN_UNITS:
+            total += (number or 1) * CN_UNITS[char]
+            number = 0
+        else:
+            return None
+    return total + number
+
+
+def _int_to_cn(value: int) -> str:
+    if value < 10:
+        return CN_DIGITS[value]
+    if value < 20:
+        return "十" + (CN_DIGITS[value - 10] if value > 10 else "")
+    if value < 100:
+        tens, ones = divmod(value, 10)
+        return CN_DIGITS[tens] + "十" + (CN_DIGITS[ones] if ones else "")
+    return str(value)
+
+
+def repair_chapter_headings(content: str) -> str:
+    index = 0
+    lines: list[str] = []
+    for line in content.splitlines():
+        match = HEADING.match(line)
+        if not match:
+            lines.append(line)
+            continue
+        hashes, text = match.group(1), CJK_GAP.sub("", match.group(2))
+        explicit = CHAPTER_NO.match(text)
+        if explicit:
+            value = _cn_to_int(explicit.group(1))
+            if value:
+                index = value
+        else:
+            blank = CHAPTER_BLANK.match(text)
+            if blank:
+                index += 1
+                text = f"第{_int_to_cn(index)}{blank.group(1)}"
+            else:
+                no_unit = CHAPTER_NO_UNIT.match(text)
+                if no_unit:
+                    value = _cn_to_int(no_unit.group(1))
+                    if value:
+                        index = value
+                        text = f"第{_int_to_cn(value)}章"
+        lines.append(f"{hashes} {text}")
+    return "\n".join(lines)
 
 
 def _clean(markdown: str) -> str:

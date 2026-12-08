@@ -1,4 +1,23 @@
-from backend.postprocess.chapters import split_chapters
+from backend.postprocess.chapters import repair_chapter_headings, split_chapters
+
+
+def test_repair_chapter_headings() -> None:
+    content = (
+        "# 前言\n\n## 第 章\n\n正文\n\n## 第 四 章\n\n正文\n\n## 第 五\n\n正文"
+        "\n\n## 第 章 t\n\n正文"
+    )
+    repaired = repair_chapter_headings(content)
+    assert "## 第一章" in repaired
+    assert "## 第四章" in repaired
+    assert "## 第五章" in repaired
+    assert "## 第六章" in repaired
+    assert "# 前言" in repaired
+
+
+def test_repair_chapter_headings_keeps_plain_heading() -> None:
+    content = "## 外婆\n\n正文"
+    assert repair_chapter_headings(content) == content
+
 
 
 def test_split_by_heading() -> None:
