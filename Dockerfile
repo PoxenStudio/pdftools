@@ -18,10 +18,16 @@ RUN npm run build
 FROM ${REGISTRY}/python:${PYTHON_VERSION}-slim-bookworm AS base
 ENV PIP_NO_CACHE_DIR=1
 ARG DEBIAN_FRONTEND=noninteractive
+ARG BUILD_COUNTRY=CN
 ARG TARGETARCH
 ARG PDFCPU_VERSION=v0.16.4
 ARG PDFCPU_BASE_URL=
-RUN apt-get update \
+RUN if [ "$BUILD_COUNTRY" = "CN" ]; then \
+        for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.sources; do \
+            [ -f "$f" ] && sed -i 's|http://deb.debian.org|http://mirrors.aliyun.com|g' "$f"; \
+        done; \
+    fi; \
+    apt-get update \
     && apt-get install -y --no-install-recommends \
         ca-certificates curl fonts-noto-cjk libcap2-bin libgl1 libglib2.0-0 supervisor xz-utils \
     && setcap cap_net_bind_service=+ep "$(readlink -f /usr/local/bin/python)" \
