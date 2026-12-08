@@ -6,8 +6,10 @@ from typing import Any
 import psutil
 
 from backend.api.settings import SettingsManager
+from backend.config import load_runtime_config
 from backend.engines.docling_engine import DoclingEngine
 from backend.engines.mineru_engine import MinerUEngine
+from backend.models.manifest import MODELS, installed
 
 
 def _gpu_available() -> bool:
@@ -42,6 +44,20 @@ def engine_availability(settings: SettingsManager) -> dict[str, bool]:
         "openai": settings.remote_configured("openai"),
         "deepseek-ocr": settings.remote_configured("deepseek-ocr"),
     }
+
+
+def configured_model_dir(settings: SettingsManager) -> Path:
+    return Path(settings.data.get("model_dir") or load_runtime_config().model_dir).expanduser()
+
+
+def models_installed(settings: SettingsManager, engine: str, model_dir: Path | None = None) -> bool:
+    root = model_dir or configured_model_dir(settings)
+    entries = [entry for entry in MODELS if entry.engine == engine]
+    return bool(entries) and all(installed(root, entry) for entry in entries)
+
+
+def local_engine_ready(settings: SettingsManager, engine: str) -> bool:
+    return engine_availability(settings).get(engine, False) and models_installed(settings, engine)
 
 
 def model_dir_status(model_dir: Path) -> dict[str, Any]:

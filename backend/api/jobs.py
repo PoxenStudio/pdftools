@@ -29,7 +29,8 @@ from backend.config import (
     DEFAULT_SESSION_MAX_MB,
     DEFAULT_UPLOAD_TTL_HOURS,
 )
-from backend.detect import engine_availability
+from backend.detect import engine_availability, local_engine_ready, models_installed
+from backend.pdf.loader import PdfLoader
 
 LOGGER = logging.getLogger("api.jobs")
 STATUSES = {"queued", "running", "canceling", "succeeded", "partial", "failed", "canceled"}
@@ -106,7 +107,25 @@ class JobCreateIn(BaseModel):
     metadata: MetadataIn = Field(default_factory=MetadataIn)
 
 
-def _validate_options(options: dict[str, Any], settings: SettingsManager) -> str:
+def _pdf_needs_ocr(source: Path, max_pages: int) -> bool:
+    try:
+        with PdfLoader(source) as loader:
+            return any(plan.needs_ocr for plan in loader.plan(max_pages))
+    except Exception:
+        return True
+
+
+def _remote_ocr_ready(options: dict[str, Any], settings: SettingsManager) -> bool:
+    return bool(options["allow_remote"]) and (
+        settings.remote_configured("openai") or settings.remote_configured("deepseek-ocr")
+    )
+
+
+def _validate_options(
+    options: dict[str, Any],
+    settings: SettingsManager,
+    source: Path | None = None,
+) -> str:
     engine = options["engine"]
     if engine not in ENGINES:
         raise ApiError(400, "invalid_engine", "引擎不在允许范围内")
@@ -131,8 +150,25 @@ def _validate_options(options: dict[str, Any], settings: SettingsManager) -> str
             raise ApiError(400, "remote_not_allowed", "该引擎会把页面图发送到远程接口，请先开启隐私开关")
         if not settings.remote_configured(effective):
             raise ApiError(400, "remote_not_configured", f"引擎 {effective} 尚未配置接口")
-    if effective in {"docling", "mineru"} and not engine_availability(settings).get(effective, False):
-        raise ApiError(400, "engine_not_installed", f"引擎 {effective} 未安装或模型缺失")
+    elif effective in {"docling", "mineru"}:
+        if not engine_availability(settings).get(effective, False):
+            raise ApiError(400, "engine_not_installed", f"引擎 {effective} 未安装")
+        if not models_installed(settings, effective):
+            raise ApiError(
+                400,
+                "models_not_installed",
+                f"引擎 {effective} 的模型尚未下载，请先在系统页下载模型或改用其他引擎",
+            )
+    elif effective == "auto":
+        needs_ocr = True if source is None else _pdf_needs_ocr(source, options["max_pages"])
+        if needs_ocr and not _remote_ocr_ready(options, settings):
+            if not any(local_engine_ready(settings, name) for name in ("docling", "mineru")):
+                raise ApiError(
+                    400,
+                    "no_engine_available",
+                    "未检测到可用的 OCR 模型，且未配置 OpenAI/DeepSeek OCR。"
+                    "请先在系统页下载模型，或配置远程 OCR 后再提交任务",
+                )
     return effective
 
 
@@ -334,7 +370,8 @@ class JobManager:
             raise ApiError(400, "invalid_file_index", "文件序号超出范围")
         info = files[payload.file_index]
         options = payload.options.model_dump()
-        engine = _validate_options(options, self.settings)
+        source = self.store.upload_dir(payload.upload_id) / f"{payload.file_index + 1:04d}.pdf"
+        engine = _validate_options(options, self.settings, source)
         metadata = payload.metadata.model_dump()
 
         job = self._new_job(
@@ -342,7 +379,6 @@ class JobManager:
         )
         job_dir = self.store.job_dir(job["id"])
         job_dir.mkdir(parents=True, exist_ok=True)
-        source = self.store.upload_dir(payload.upload_id) / f"{payload.file_index + 1:04d}.pdf"
         try:
             shutil.move(str(source), str(job_dir / "input.pdf"))
         except OSError as exc:
@@ -395,7 +431,7 @@ class JobManager:
             if info["encrypted"]:
                 raise ApiError(400, "encrypted_pdf", "加密 PDF 暂不支持转换")
             options = payload.options.model_dump()
-            engine = _validate_options(options, self.settings)
+            engine = _validate_options(options, self.settings, target)
             metadata = payload.metadata.model_dump()
             job = self._new_job(name, size, info["pages"], engine, options, metadata, job_id=job_id)
             (job_dir / "workdir").mkdir(parents=True, exist_ok=True)

@@ -13,8 +13,13 @@ from backend import __version__
 from backend.api.jobs import JobManager
 from backend.api.settings import MIRRORS, SettingsManager
 from backend.api.store import ApiError, DataStore
-from backend.config import load_runtime_config
-from backend.detect import disk_usage, engine_availability, hardware_info, model_dir_status
+from backend.detect import (
+    configured_model_dir,
+    disk_usage,
+    engine_availability,
+    hardware_info,
+    model_dir_status,
+)
 from backend.models.downloader import DownloadManager
 
 LOGGER = logging.getLogger("api.system")
@@ -30,7 +35,7 @@ def create_system_router(
     router = APIRouter()
 
     def model_dir() -> Path:
-        return Path(settings.data.get("model_dir") or load_runtime_config().model_dir).expanduser()
+        return configured_model_dir(settings)
 
     @router.get("/system/capabilities")
     async def capabilities() -> dict[str, Any]:

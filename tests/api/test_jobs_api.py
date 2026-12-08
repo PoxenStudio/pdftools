@@ -130,6 +130,32 @@ def test_upload_convert_download_lifecycle(tmp_path: Path) -> None:
         assert client.get(f"/api/jobs/{job['id']}").status_code == 404
 
 
+def blank_pdf_bytes() -> bytes:
+    document = fitz.open()
+    document.new_page()
+    data = document.tobytes()
+    document.close()
+    return data
+
+
+def test_job_rejects_when_no_ocr_engine_available(tmp_path: Path) -> None:
+    app = create_app(tmp_path / "data")
+    with TestClient(app) as client:
+        upload = client.post(
+            "/api/uploads",
+            files=[("files", ("scan.pdf", blank_pdf_bytes(), "application/pdf"))],
+        )
+        session = upload.json()
+
+        response = client.post(
+            "/api/jobs",
+            json={"upload_id": session["id"], "options": {"engine": "auto"}},
+        )
+
+        assert response.status_code == 400
+        assert response.json()["error"]["code"] == "no_engine_available"
+
+
 def test_upload_rejects_non_pdf_and_unknown_session(tmp_path: Path) -> None:
     app = create_app(tmp_path / "data")
     with TestClient(app) as client:
