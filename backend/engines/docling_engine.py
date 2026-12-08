@@ -1,4 +1,6 @@
+import gc
 import importlib.util
+import logging
 import os
 import time
 from importlib.metadata import PackageNotFoundError, version
@@ -13,6 +15,8 @@ from backend.engines.base import (
 )
 from backend.errors import EngineUnavailable
 
+LOGGER = logging.getLogger(__name__)
+
 
 def _package_version() -> str:
     try:
@@ -21,8 +25,22 @@ def _package_version() -> str:
         return "unknown"
 
 
+def _rss_kb() -> int | None:
+    try:
+        with open("/proc/self/status", encoding="utf-8") as stream:
+            for line in stream:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1])
+    except OSError:
+        return None
+    return None
+
+
 class DoclingEngine:
     name = "docling"
+
+    def __init__(self) -> None:
+        self._converter = None
 
     @property
     def version(self) -> str:
@@ -92,27 +110,41 @@ class DoclingEngine:
             saved.append(target)
         return saved
 
+    def _converter_instance(self):
+        if self._converter is None:
+            LOGGER.info("docling_converter_init")
+            self._converter = self._build_converter()
+        return self._converter
+
     def convert(self, page: PageInput) -> PageArtifact:
         if not self.is_available():
             raise EngineUnavailable("docling is not installed")
         started = time.monotonic()
-        converter = self._build_converter()
-        result = converter.convert(str(page.image_path))
-        document = result.document
-        markdown = document.export_to_markdown()
-        saved = self._save_pictures(document, page)
-        if saved:
-            references = "\n\n".join(
-                f"![](assets/{path.name})" for path in saved
+        converter = self._converter_instance()
+        result = None
+        document = None
+        try:
+            result = converter.convert(str(page.image_path))
+            document = result.document
+            markdown = document.export_to_markdown()
+            saved = self._save_pictures(document, page)
+            if saved:
+                references = "\n\n".join(
+                    f"![](assets/{path.name})" for path in saved
+                )
+                markdown = f"{markdown.rstrip()}\n\n{references}"
+            headings, tables = count_markdown(markdown)
+            artifact = PageArtifact(
+                markdown=markdown.strip(),
+                engine=self.name,
+                seconds=time.monotonic() - started,
+                headings=headings,
+                tables=tables,
+                images=len(saved),
+                assets=saved,
             )
-            markdown = f"{markdown.rstrip()}\n\n{references}"
-        headings, tables = count_markdown(markdown)
-        return PageArtifact(
-            markdown=markdown.strip(),
-            engine=self.name,
-            seconds=time.monotonic() - started,
-            headings=headings,
-            tables=tables,
-            images=len(saved),
-            assets=saved,
-        )
+        finally:
+            del document, result
+            gc.collect()
+        LOGGER.debug("page_memory page=%s rss_kb=%s", page.page_number, _rss_kb())
+        return artifact

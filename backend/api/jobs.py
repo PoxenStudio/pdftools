@@ -776,6 +776,7 @@ class JobManager:
             5: "EPUB 生成或校验失败",
             130: "转换被中断",
             -15: "转换进程被终止",
+            -9: "内存不足，转换进程被系统终止，请降低 DPI 或提升运行环境内存",
         }
         message = mapping.get(exit_code, f"转换失败（退出码 {exit_code}）")
         log_path = job_dir / "app.log"
