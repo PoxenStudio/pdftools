@@ -70,6 +70,12 @@ const confirmOpen = ref(false)
 const confirmAction = ref<'cancel' | 'delete'>('cancel')
 const confirmLoading = ref(false)
 
+const retryOpen = ref(false)
+const retryLoading = ref(false)
+const retrySkip = ref('')
+const retryDrop = ref('')
+const retryMaxPages = ref(0)
+
 const pageNumber = ref(1)
 const pageInput = ref('1')
 const pagePreview = ref<PagePreview | null>(null)
@@ -441,16 +447,43 @@ async function runConfirm(): Promise<void> {
   }
 }
 
+function askRetry(): void {
+  if (!job.value) {
+    return
+  }
+  retrySkip.value = job.value.options.skip_pages ?? ''
+  retryDrop.value = job.value.options.drop_pages ?? ''
+  retryMaxPages.value = job.value.options.max_pages ?? 0
+  retryOpen.value = true
+}
+
+function onRetryTestMode(value: unknown): void {
+  retryMaxPages.value = value ? retryMaxPages.value || 10 : 0
+}
+
+function onRetryTestPages(value: unknown): void {
+  const parsed = Number(value)
+  retryMaxPages.value = Number.isFinite(parsed) ? Math.max(1, Math.trunc(parsed)) : 10
+}
+
 async function retry(): Promise<void> {
   if (!job.value) {
     return
   }
+  retryLoading.value = true
   try {
-    job.value = await retryJob(job.value.id)
+    job.value = await retryJob(job.value.id, {
+      skip_pages: retrySkip.value,
+      drop_pages: retryDrop.value,
+      max_pages: retryMaxPages.value,
+    })
+    retryOpen.value = false
     tab.value = 'overview'
     toast.success('任务已重新排队')
   } catch (err) {
     toast.error(errorMessage(err))
+  } finally {
+    retryLoading.value = false
   }
 }
 
@@ -482,7 +515,7 @@ function downloadEpub(): void {
       <v-btn v-if="canCancel" variant="outlined" color="warning" @click="askCancel">
         取消转换
       </v-btn>
-      <v-btn v-if="canRetry" variant="outlined" @click="retry">重试</v-btn>
+      <v-btn v-if="canRetry" variant="outlined" @click="askRetry">重试</v-btn>
       <v-btn v-if="canDelete" variant="text" color="error" @click="askDelete">
         删除任务
       </v-btn>
@@ -816,10 +849,71 @@ function downloadEpub(): void {
       :loading="confirmLoading"
       @confirm="runConfirm"
     />
+
+    <v-dialog v-model="retryOpen" max-width="520">
+      <v-card>
+        <v-card-title>重试任务</v-card-title>
+        <v-card-text>
+          <v-text-field
+            v-model="retrySkip"
+            label="跳过识别的页"
+            placeholder="如 1,2,15"
+            hint="不识别，直接以图片写入"
+            persistent-hint
+          />
+          <v-text-field
+            v-model="retryDrop"
+            label="删除的页"
+            placeholder="如 3,4"
+            hint="不会出现在 EPUB 中"
+            persistent-hint
+            class="mt-3"
+          />
+          <div class="retry-test">
+            <v-checkbox
+              :model-value="retryMaxPages > 0"
+              label="先指定页数进行测试"
+              hide-details
+              density="compact"
+              @update:model-value="onRetryTestMode"
+            />
+            <v-text-field
+              v-if="retryMaxPages > 0"
+              :model-value="retryMaxPages"
+              type="number"
+              min="1"
+              label="测试页数"
+              @update:model-value="onRetryTestPages"
+            />
+          </div>
+          <p class="mt-3">修改页码后会重新处理受影响的页面。</p>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" :disabled="retryLoading" @click="retryOpen = false">
+            取消
+          </v-btn>
+          <v-btn color="primary" variant="flat" :loading="retryLoading" @click="retry">
+            开始重试
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </AppPage>
 </template>
 
 <style scoped>
+.retry-test {
+  display: flex;
+  align-items: center;
+  gap: var(--at-space-4);
+  margin-top: var(--at-space-3);
+}
+
+.retry-test :deep(.v-input) {
+  max-width: 200px;
+}
+
 .job-tabs {
   background: var(--at-bg-surface);
   border: 1px solid var(--at-border);

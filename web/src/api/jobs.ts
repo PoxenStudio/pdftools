@@ -49,8 +49,14 @@ export function cancelJob(jobId: string): Promise<Job> {
   return request<Job>(`/jobs/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' })
 }
 
-export function retryJob(jobId: string): Promise<Job> {
-  return request<Job>(`/jobs/${encodeURIComponent(jobId)}/retry`, { method: 'POST' })
+export function retryJob(
+  jobId: string,
+  options?: { skip_pages?: string; drop_pages?: string; max_pages?: number },
+): Promise<Job> {
+  return request<Job>(`/jobs/${encodeURIComponent(jobId)}/retry`, {
+    method: 'POST',
+    body: options ?? {},
+  })
 }
 
 export function deleteJob(jobId: string): Promise<{ status: string }> {

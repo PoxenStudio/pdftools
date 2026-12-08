@@ -117,6 +117,12 @@ class JobCreateIn(BaseModel):
     metadata: MetadataIn = Field(default_factory=MetadataIn)
 
 
+class RetryIn(BaseModel):
+    skip_pages: str | None = None
+    drop_pages: str | None = None
+    max_pages: int | None = None
+
+
 def _pdf_needs_ocr(source: Path, max_pages: int) -> bool:
     try:
         with PdfLoader(source) as loader:
@@ -565,14 +571,39 @@ class JobManager:
             return job
         raise ApiError(409, "invalid_state", "当前状态不能取消")
 
-    async def retry(self, job_id: str) -> dict[str, Any]:
+    async def retry(
+        self, job_id: str, updates: dict[str, str] | None = None
+    ) -> dict[str, Any]:
         job = self.get(job_id)
         if job["status"] not in TERMINAL:
             raise ApiError(409, "invalid_state", "任务尚未结束，不能重试")
         if len(self.pending) >= self.queue_size:
             raise ApiError(409, "queue_full", "队列已满，请等待现有任务完成")
-        if not (self._job_dir(job) / "input.pdf").exists():
+        pdf_path = self._job_dir(job) / "input.pdf"
+        if not pdf_path.exists():
             raise ApiError(409, "input_missing", "原始 PDF 已删除，无法重试")
+        if updates:
+            page_count = inspect_pdf(pdf_path)["pages"]
+            try:
+                parse_page_selection(
+                    updates.get("skip_pages", job["options"].get("skip_pages", "")),
+                    page_count,
+                )
+                dropped = parse_page_selection(
+                    updates.get("drop_pages", job["options"].get("drop_pages", "")),
+                    page_count,
+                )
+            except ValueError as exc:
+                raise ApiError(400, "invalid_page_selection", str(exc)) from exc
+            if len(dropped) >= page_count:
+                raise ApiError(400, "all_pages_dropped", "不能删除全部页面")
+            max_pages = updates.get("max_pages")
+            if max_pages is not None and max_pages < 0:
+                raise ApiError(400, "invalid_max_pages", "只处理前 N 页必须为正整数")
+            for key in ("skip_pages", "drop_pages", "max_pages"):
+                if updates.get(key) is not None:
+                    job["options"][key] = updates[key]
+            self._write_worker_spec(job)
         job["status"] = "queued"
         job["error"] = None
         job["failed_pages"] = []
@@ -983,8 +1014,9 @@ def create_jobs_router(manager: JobManager) -> APIRouter:
         return await manager.cancel(job_id)
 
     @router.post("/jobs/{job_id}/retry")
-    async def retry_job(job_id: str) -> dict[str, Any]:
-        return await manager.retry(job_id)
+    async def retry_job(job_id: str, payload: RetryIn | None = None) -> dict[str, Any]:
+        updates = payload.model_dump(exclude_none=True) if payload else {}
+        return await manager.retry(job_id, updates or None)
 
     @router.delete("/jobs/{job_id}")
     async def delete_job(job_id: str) -> dict[str, str]:

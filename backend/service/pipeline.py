@@ -57,6 +57,7 @@ def _run_key(options: ConvertOptions, engine_name: str, engine_version: str) -> 
         "tables": not options.no_tables,
         "skip_pages": options.skip_pages,
         "drop_pages": options.drop_pages,
+        "max_pages": options.max_pages,
     }
     return build_run_key(options.input_path, params)
 

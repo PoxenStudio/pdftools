@@ -114,8 +114,12 @@ function onFixedPages(value: unknown): void {
   setOption('fixed_chapter_pages', Math.min(100, Math.max(1, toInteger(value, 20))))
 }
 
-function onMaxPages(value: unknown): void {
-  setOption('max_pages', toInteger(value, 0))
+function onTestMode(value: unknown): void {
+  setOption('max_pages', Boolean(value) ? 10 : 0)
+}
+
+function onTestPages(value: unknown): void {
+  setOption('max_pages', Math.max(1, toInteger(value, 10)))
 }
 
 function onSkipPages(value: string): void {
@@ -177,6 +181,22 @@ function onNoTables(value: unknown): void {
         :disabled="disabled"
         @update:model-value="onTocDepth"
       />
+      <v-text-field
+        :model-value="options.skip_pages"
+        label="跳过识别的页"
+        placeholder="如 1,2,15"
+        :disabled="disabled"
+        @update:model-value="onSkipPages"
+      />
+      <v-text-field
+        :model-value="options.drop_pages"
+        label="删除的页"
+        placeholder="如 3,4"
+        hint="不会出现在 EPUB 中"
+        persistent-hint
+        :disabled="disabled"
+        @update:model-value="onDropPages"
+      />
       <div class="convert-form__switch">
         <v-switch
           :model-value="options.allow_remote"
@@ -236,33 +256,25 @@ function onNoTables(value: unknown): void {
           :disabled="disabled"
           @update:model-value="onHeaderFooter"
         />
-        <v-text-field
-          :model-value="options.max_pages"
-          type="number"
-          min="0"
-          label="只处理前 N 页"
-          placeholder="0 表示全部"
-          :disabled="disabled"
-          @update:model-value="onMaxPages"
-        />
-        <v-text-field
-          :model-value="options.skip_pages"
-          label="跳过识别的页"
-          placeholder="如 1,2,15，逗号分隔"
-          hint="这些页不识别，直接以图片写入"
-          persistent-hint
-          :disabled="disabled"
-          @update:model-value="onSkipPages"
-        />
-        <v-text-field
-          :model-value="options.drop_pages"
-          label="删除的页"
-          placeholder="如 3,4，逗号分隔"
-          hint="这些页不会出现在 EPUB 中"
-          persistent-hint
-          :disabled="disabled"
-          @update:model-value="onDropPages"
-        />
+        <div class="convert-form__full convert-form__test">
+          <v-checkbox
+            :model-value="options.max_pages > 0"
+            label="先指定页数进行测试"
+            hide-details
+            density="compact"
+            :disabled="disabled"
+            @update:model-value="onTestMode"
+          />
+          <v-text-field
+            v-if="options.max_pages > 0"
+            :model-value="options.max_pages"
+            type="number"
+            min="1"
+            label="测试页数"
+            :disabled="disabled"
+            @update:model-value="onTestPages"
+          />
+        </div>
         <div class="convert-form__full convert-form__checks">
           <v-checkbox
             :model-value="options.no_images"
@@ -390,6 +402,16 @@ function onNoTables(value: unknown): void {
   display: flex;
   flex-wrap: wrap;
   gap: var(--at-space-4);
+}
+
+.convert-form__test {
+  display: flex;
+  align-items: center;
+  gap: var(--at-space-4);
+}
+
+.convert-form__test :deep(.v-input) {
+  max-width: 200px;
 }
 
 @media (max-width: 719px) {

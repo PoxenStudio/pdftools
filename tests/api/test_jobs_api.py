@@ -169,6 +169,10 @@ def test_upload_convert_download_lifecycle(tmp_path: Path) -> None:
         assert listing["total"] == 1
         assert listing["items"][0]["id"] == job["id"]
 
+        invalid = client.post(f"/api/jobs/{job['id']}/retry", json={"skip_pages": "9"})
+        assert invalid.status_code == 400
+        assert invalid.json()["error"]["code"] == "invalid_page_selection"
+
         deleted = client.delete(f"/api/jobs/{job['id']}")
         assert deleted.status_code == 200
         assert client.get(f"/api/jobs/{job['id']}").status_code == 404
