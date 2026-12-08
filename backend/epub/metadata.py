@@ -9,6 +9,11 @@ from backend.service.options import ConvertOptions
 XMP_FIELD = r"<{tag}[^>]*>(.*?)</{tag}>"
 RDF_ITEM = re.compile(r"<rdf:li[^>]*>(.*?)</rdf:li>", re.DOTALL | re.IGNORECASE)
 DATE_CLEAN = re.compile(r"^D:(\d{4})(\d{2})(\d{2})")
+INVALID_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
+
+def clean_text(value: str) -> str:
+    return INVALID_XML.sub("", value).strip()
 
 
 @dataclass
@@ -64,13 +69,13 @@ def _pick(explicit: str | None, fallback: str) -> str:
 
 def resolve_metadata(options: ConvertOptions, loader: PdfLoader) -> EpubMetadata:
     pdf_values = _pdf_metadata(loader)
-    title = _pick(options.title, pdf_values["title"]) or Path(options.input_path).stem
+    title = _pick(options.title, pdf_values["title"])
     return EpubMetadata(
-        title=title,
-        author=_pick(options.author, pdf_values["author"]),
-        publisher=_pick(options.publisher, pdf_values["publisher"]),
-        date=normalize_date(_pick(options.date, pdf_values["date"])),
-        description=_pick(options.description, pdf_values["description"]),
+        title=clean_text(title) or Path(options.input_path).stem,
+        author=clean_text(_pick(options.author, pdf_values["author"])),
+        publisher=clean_text(_pick(options.publisher, pdf_values["publisher"])),
+        date=clean_text(normalize_date(_pick(options.date, pdf_values["date"]))),
+        description=clean_text(_pick(options.description, pdf_values["description"])),
         language=options.lang or "zh",
         source="https://mybooks.top",
         contributor="PoxenStudio",

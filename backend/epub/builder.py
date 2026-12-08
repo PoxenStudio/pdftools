@@ -143,7 +143,11 @@ def build_epub(
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        epub.write_epub(str(output_path), book)
+        epub.write_epub(
+            str(output_path),
+            book,
+            {"epub3_pages": False, "raise_exceptions": True},
+        )
         epub.read_epub(str(output_path))
     except Exception as exc:
         raise EpubBuildError(f"epub self-check failed: {exc}") from exc
