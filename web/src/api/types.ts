@@ -84,6 +84,7 @@ export interface Job {
   progress: JobProgress
   stats: JobStats
   failed_pages: number[]
+  fallback_pages: number[]
   warnings: string[]
   error: string | null
   created_at: string

@@ -22,5 +22,9 @@ class PartialFailure(AppError):
     exit_code = 6
 
 
+class FormulaRecognitionFailed(AppError):
+    exit_code = 6
+
+
 class ToolError(AppError):
     exit_code = 7

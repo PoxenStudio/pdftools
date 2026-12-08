@@ -37,6 +37,7 @@ class Report:
     pages: int = 0
     ok_pages: int = 0
     failed_pages: list[int] = field(default_factory=list)
+    fallback_pages: list[int] = field(default_factory=list)
     chars: int = 0
     headings: int = 0
     tables: int = 0
@@ -47,7 +48,10 @@ class Report:
     def add(self, record: PageRecord) -> None:
         self.per_page.append(record)
         self.pages += 1
-        if record.status == "ok":
+        if record.status == "fallback":
+            self.fallback_pages.append(record.page)
+            self.ok_pages += 1
+        elif record.status == "ok":
             self.ok_pages += 1
         else:
             self.failed_pages.append(record.page)
@@ -63,6 +67,7 @@ class Report:
             "pages": self.pages,
             "ok_pages": self.ok_pages,
             "failed_pages": self.failed_pages,
+            "fallback_pages": self.fallback_pages,
             "chars": self.chars,
             "headings": self.headings,
             "tables": self.tables,

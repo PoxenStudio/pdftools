@@ -13,7 +13,7 @@ from backend.engines.base import (
     activate_engine_venv,
     count_markdown,
 )
-from backend.errors import EngineUnavailable
+from backend.errors import EngineUnavailable, FormulaRecognitionFailed
 
 LOGGER = logging.getLogger(__name__)
 
@@ -41,7 +41,6 @@ class DoclingEngine:
 
     def __init__(self) -> None:
         self._converters: dict[bool, object] = {}
-        self._formula_warned = False
 
     @property
     def version(self) -> str:
@@ -126,17 +125,25 @@ class DoclingEngine:
         if not self.is_available():
             raise EngineUnavailable("docling is not installed")
         started = time.monotonic()
-        formula = page.formula and self._formula_ready()
-        if page.formula and not formula and not self._formula_warned:
-            LOGGER.warning("docling_formula_model_missing disabled=true")
-            self._formula_warned = True
+        formula = page.formula
+        if formula and not self._formula_ready():
+            raise FormulaRecognitionFailed("公式识别模型未下载")
         converter = self._converter_instance(formula)
         result = None
         document = None
         try:
-            result = converter.convert(str(page.image_path))
+            try:
+                result = converter.convert(str(page.image_path))
+            except Exception as exc:
+                if formula:
+                    raise FormulaRecognitionFailed(str(exc)) from exc
+                raise
             document = result.document
             markdown = document.export_to_markdown()
+            if formula:
+                undecoded = markdown.count("<!-- formula-not-decoded -->")
+                if undecoded:
+                    raise FormulaRecognitionFailed(f"{undecoded} 处公式区域未能解码")
             saved = self._save_pictures(document, page)
             if saved:
                 references = "\n\n".join(
