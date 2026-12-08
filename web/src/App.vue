@@ -34,6 +34,7 @@ function isActive(matches: (path: string) => boolean): boolean {
 <template>
   <v-app>
     <v-app-bar class="app-nav" height="64" flat>
+      <router-link to="/" class="app-nav__brand">PDF Tools</router-link>
       <v-spacer />
       <nav v-if="mdAndUp" class="app-nav__links" aria-label="主导航">
         <v-btn
@@ -85,6 +86,14 @@ function isActive(matches: (path: string) => boolean): boolean {
 .app-nav {
   border-bottom: 1px solid var(--at-border);
   padding: 0 var(--at-space-6);
+}
+
+.app-nav__brand {
+  color: var(--at-text-primary);
+  font-size: var(--at-font-lg);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-decoration: none;
 }
 
 .app-nav__links {
