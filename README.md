@@ -301,6 +301,8 @@ make docker REGISTRY=docker.io PDFCPU_VERSION=v0.16.4 PREFETCH_MODELS=1
 
 `PREFETCH_MODELS=1` 会在构建期把模型下载到 `/opt/models`，运行时通过入口脚本软链到 `/data/models`。
 
+`BUILD_COUNTRY` 默认 `CN`，会把 npm 源换成 npmmirror、apt 源换成阿里云镜像；在境外构建可传 `BUILD_COUNTRY=` 使用官方源。
+
 依赖 wheel 可按平台缓存，避免每次构建重复下载：
 
 ```bash
