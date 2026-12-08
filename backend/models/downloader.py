@@ -18,6 +18,7 @@ from backend.models.manifest import (
     MODELS,
     ModelEntry,
     build_url,
+    entry_root,
     installed,
     resolve_mirrors,
 )
@@ -212,7 +213,7 @@ class DownloadManager:
                         done_base += file_done
                         record["files_done"] += 1
                         self._update_progress(record, done_base, started)
-                    self._cleanup_empty(entry.id)
+                    self._cleanup_empty(entry.root or entry.id)
             record["status"] = "completed"
             record["percent"] = 100.0
             record["finished_at"] = _now()
@@ -243,8 +244,8 @@ class DownloadManager:
         record: dict[str, Any],
         started: float,
     ) -> int:
-        target = self.model_dir / entry.id / item.path
-        tmp = self.model_dir / ".download" / entry.id / f"{item.path}.part"
+        target = entry_root(self.model_dir, entry) / item.path
+        tmp = self.model_dir / ".download" / (entry.root or entry.id) / f"{item.path}.part"
         tmp.parent.mkdir(parents=True, exist_ok=True)
         if target.is_file() and target.stat().st_size == item.size:
             self._update_progress(record, done_base + item.size, started)

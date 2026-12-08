@@ -19,6 +19,7 @@ class ModelFile:
     repo: str
     source: str
     path: str
+    revision: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {"name": self.name, "size": self.size, "path": self.path}
@@ -31,6 +32,7 @@ class ModelEntry:
     label: str
     license: str
     files: tuple[ModelFile, ...]
+    root: str = ""
 
     @property
     def size(self) -> int:
@@ -53,20 +55,28 @@ MODELS: tuple[ModelEntry, ...] = (
         engine="docling",
         label="Docling 版面模型",
         license="MIT",
+        root="docling",
         files=(
             ModelFile(
                 name="layout.safetensors",
-                size=386_000_000,
-                repo="ds4sd/docling-models",
-                source="model_artifacts/layout/model.safetensors",
-                path="layout/model.safetensors",
+                size=171_658_996,
+                repo="docling-project/docling-layout-heron",
+                source="model.safetensors",
+                path="docling-project--docling-layout-heron/model.safetensors",
             ),
             ModelFile(
                 name="layout-config.json",
-                size=2_000,
-                repo="ds4sd/docling-models",
-                source="model_artifacts/layout/config.json",
-                path="layout/config.json",
+                size=3_268,
+                repo="docling-project/docling-layout-heron",
+                source="config.json",
+                path="docling-project--docling-layout-heron/config.json",
+            ),
+            ModelFile(
+                name="layout-preprocessor-config.json",
+                size=444,
+                repo="docling-project/docling-layout-heron",
+                source="preprocessor_config.json",
+                path="docling-project--docling-layout-heron/preprocessor_config.json",
             ),
         ),
     ),
@@ -75,13 +85,21 @@ MODELS: tuple[ModelEntry, ...] = (
         engine="docling",
         label="Docling TableFormer 表格模型",
         license="MIT",
+        root="docling",
         files=(
             ModelFile(
                 name="tableformer_accurate.safetensors",
-                size=178_000_000,
-                repo="ds4sd/docling-models",
+                size=212_758_388,
+                repo="docling-project/docling-models",
                 source="model_artifacts/tableformer/accurate/tableformer_accurate.safetensors",
-                path="tableformer/accurate.safetensors",
+                path="docling-project--docling-models/model_artifacts/tableformer/accurate/tableformer_accurate.safetensors",
+            ),
+            ModelFile(
+                name="tableformer_config.json",
+                size=7_060,
+                repo="docling-project/docling-models",
+                source="model_artifacts/tableformer/accurate/tm_config.json",
+                path="docling-project--docling-models/model_artifacts/tableformer/accurate/tm_config.json",
             ),
         ),
     ),
@@ -90,20 +108,31 @@ MODELS: tuple[ModelEntry, ...] = (
         engine="docling",
         label="RapidOCR ONNX 识别模型",
         license="Apache-2.0",
+        root="docling",
         files=(
             ModelFile(
-                name="ch_PP-OCRv4_det_infer.onnx",
-                size=4_700_000,
-                repo="SWHL/RapidOCR",
-                source="onnx/PP-OCRv4/ch_PP-OCRv4_det_infer.onnx",
-                path="onnx/det.onnx",
+                name="PP-OCRv6_det_small.onnx",
+                size=9_929_594,
+                repo="RapidAI/RapidOCR",
+                source="onnx/PP-OCRv6/det/PP-OCRv6_det_small.onnx",
+                path="RapidOcr/PP-OCRv6_det_small.onnx",
+                revision="v3.10.0",
             ),
             ModelFile(
-                name="ch_PP-OCRv4_rec_infer.onnx",
-                size=10_400_000,
-                repo="SWHL/RapidOCR",
-                source="onnx/PP-OCRv4/ch_PP-OCRv4_rec_infer.onnx",
-                path="onnx/rec.onnx",
+                name="ch_ppocr_mobile_v2.0_cls_mobile.onnx",
+                size=585_532,
+                repo="RapidAI/RapidOCR",
+                source="onnx/PP-OCRv4/cls/ch_ppocr_mobile_v2.0_cls_mobile.onnx",
+                path="RapidOcr/ch_ppocr_mobile_v2.0_cls_mobile.onnx",
+                revision="v3.10.0",
+            ),
+            ModelFile(
+                name="PP-OCRv6_rec_small.onnx",
+                size=21_234_383,
+                repo="RapidAI/RapidOCR",
+                source="onnx/PP-OCRv6/rec/PP-OCRv6_rec_small.onnx",
+                path="RapidOcr/PP-OCRv6_rec_small.onnx",
+                revision="v3.10.0",
             ),
         ),
     ),
@@ -280,13 +309,17 @@ def build_url(file: ModelFile, mirror: str, custom_url: str = "") -> str:
     base = MIRROR_BASES.get(mirror)
     if base is None:
         raise ValueError(f"未知镜像: {mirror}")
-    branch = "master" if mirror == "modelscope" else "main"
+    branch = file.revision or ("master" if mirror == "modelscope" else "main")
     return f"{base}/{file.repo}/resolve/{branch}/{file.source}"
+
+
+def entry_root(base: Path, entry: ModelEntry) -> Path:
+    return base / (entry.root or entry.id)
 
 
 def installed(model_dir: Path, entry: ModelEntry, preseed_dir: Path = Path("/opt/models")) -> bool:
     for base in (model_dir, preseed_dir):
-        root = base / entry.id
+        root = entry_root(base, entry)
         if all((root / item.path).is_file() for item in entry.files):
             return True
     return False

@@ -1,8 +1,10 @@
 import importlib.util
+import os
 import time
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
+from backend.config import DEFAULT_MODEL_DIR
 from backend.engines.base import (
     PageArtifact,
     PageInput,
@@ -30,10 +32,23 @@ class DoclingEngine:
         activate_engine_venv("DOCLING_VENV", "/opt/venv/docling")
         return importlib.util.find_spec("docling") is not None
 
+    def _artifacts_path(self) -> Path | None:
+        root = Path(os.environ.get("OCR_MODEL_DIR", str(DEFAULT_MODEL_DIR))).expanduser() / "docling"
+        required = (
+            root / "docling-project--docling-layout-heron",
+            root / "docling-project--docling-models",
+            root / "RapidOcr",
+        )
+        return root if all(path.is_dir() for path in required) else None
+
     def _build_converter(self):
         activate_engine_venv("DOCLING_VENV", "/opt/venv/docling")
         from docling.datamodel.base_models import InputFormat
-        from docling.datamodel.pipeline_options import PdfPipelineOptions, TableFormerMode
+        from docling.datamodel.pipeline_options import (
+            PdfPipelineOptions,
+            RapidOcrOptions,
+            TableFormerMode,
+        )
         from docling.document_converter import DocumentConverter, PdfFormatOption
 
         pipeline_options = PdfPipelineOptions()
@@ -41,6 +56,14 @@ class DoclingEngine:
         pipeline_options.do_table_structure = True
         pipeline_options.table_structure_options.mode = TableFormerMode.ACCURATE
         pipeline_options.generate_picture_images = True
+        artifacts_path = self._artifacts_path()
+        if artifacts_path is not None:
+            pipeline_options.artifacts_path = artifacts_path
+            pipeline_options.ocr_options = RapidOcrOptions(
+                backend="onnxruntime",
+                lang=["ch"],
+                model_size="small",
+            )
         return DocumentConverter(
             format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=pipeline_options)}
         )
