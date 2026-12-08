@@ -73,7 +73,7 @@ build-multiarch:
 	docker buildx build --pull --platform=linux/amd64,linux/arm64 \
 		--builder $(BUILDER) $(BUILD_ARGS) \
 		-f Dockerfile -t $(IMAGE):latest -t $(IMAGE):$(VER) \
-		--target production --push .
+		--target production --load .
 
 push:
 	docker push $(IMAGE):latest
