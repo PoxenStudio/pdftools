@@ -49,7 +49,11 @@ class DoclingEngine:
             RapidOcrOptions,
             TableFormerMode,
         )
-        from docling.document_converter import DocumentConverter, PdfFormatOption
+        from docling.document_converter import (
+            DocumentConverter,
+            ImageFormatOption,
+            PdfFormatOption,
+        )
 
         pipeline_options = PdfPipelineOptions()
         pipeline_options.do_ocr = True
@@ -65,7 +69,10 @@ class DoclingEngine:
                 model_size="small",
             )
         return DocumentConverter(
-            format_options={InputFormat.PDF: PdfFormatOption(pipeline_options=pipeline_options)}
+            format_options={
+                InputFormat.PDF: PdfFormatOption(pipeline_options=pipeline_options),
+                InputFormat.IMAGE: ImageFormatOption(pipeline_options=pipeline_options),
+            }
         )
 
     def _save_pictures(self, document, page: PageInput) -> list[Path]:
