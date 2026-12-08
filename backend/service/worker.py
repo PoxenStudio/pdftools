@@ -1,6 +1,7 @@
 import argparse
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -67,6 +68,7 @@ def run(job_dir: Path) -> int:
     setup_logging(spec.get("log_level", "INFO"), log_dir=job_dir, name="app", console=False, rotate=False)
     events = EventWriter(job_dir / "events.jsonl")
     options = _build_options(spec, job_dir)
+    os.environ["OCR_MODEL_DIR"] = str(options.model_dir)
     LOGGER.info(
         "worker_start engine=%s dpi=%s lang=%s allow_remote=%s",
         options.engine,

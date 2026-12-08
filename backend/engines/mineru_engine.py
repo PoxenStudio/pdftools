@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import logging
+import os
 import re
 import shutil
 import subprocess
@@ -10,6 +11,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Any
 
+from backend.config import DEFAULT_MODEL_DIR
 from backend.engines.base import (
     PageArtifact,
     PageInput,
@@ -68,6 +70,24 @@ class MinerUEngine:
             assets=assets,
         )
 
+    def _local_model_env(self) -> dict[str, str] | None:
+        root = Path(os.environ.get("OCR_MODEL_DIR", str(DEFAULT_MODEL_DIR))).expanduser()
+        pipeline = root / "mineru-pipeline"
+        if not (pipeline / "models").is_dir():
+            return None
+        config = Path(tempfile.gettempdir()) / f"pdftools-mineru-{os.getpid()}.json"
+        try:
+            config.write_text(
+                json.dumps({"models-dir": {"pipeline": str(pipeline)}}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+        except OSError:
+            return None
+        env = os.environ.copy()
+        env["MINERU_MODEL_SOURCE"] = "local"
+        env["MINERU_TOOLS_CONFIG_JSON"] = str(config)
+        return env
+
     def _run_cli(self, page: PageInput, output_dir: Path) -> None:
         executable = shutil.which("mineru")
         if executable is None:
@@ -88,6 +108,7 @@ class MinerUEngine:
             capture_output=True,
             check=False,
             timeout=900,
+            env=self._local_model_env(),
         )
         if completed.returncode != 0:
             tail = completed.stderr.decode("utf-8", errors="ignore")[-400:]
