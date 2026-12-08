@@ -1,4 +1,4 @@
-.PHONY: all web web-install docker build setup-multiarch build-multiarch push serve clean wheels wheels-force pdfcpu pdfcpu-amd64 pdfcpu-arm64
+.PHONY: all web web-install docker docker-local build setup-multiarch build-multiarch build-base build-base-multiarch push push-base serve clean wheels wheels-force pdfcpu pdfcpu-amd64 pdfcpu-arm64
 
 VER := $(shell git branch --show-current | tr '/' '-')
 ifeq ($(VER),)
@@ -10,6 +10,8 @@ BUILDER := shukubuilder
 ARCH := $(shell uname -m)
 PLATFORM ?= linux/$(shell if [ "$(ARCH)" = "x86_64" ]; then echo "amd64"; elif [ "$(ARCH)" = "aarch64" ] || [ "$(ARCH)" = "arm64" ]; then echo "arm64"; else echo "amd64"; fi)
 REGISTRY ?= docker.1ms.run
+BASE_IMAGE_NAME ?= poxenstudio/pdftools_base
+BASE_IMAGE ?= $(REGISTRY)/$(BASE_IMAGE_NAME):latest
 PACKAGES_DIR ?= packages
 PIP_CACHE_DIR ?= $(CURDIR)/.cache/pip
 PDFCPU_PLATFORM ?= $(patsubst linux/%,%,$(PLATFORM))
@@ -19,7 +21,8 @@ PDFCPU_BASE_URL ?=
 PREFETCH_MODELS ?= 0
 MODEL_MIRROR ?= modelscope
 BUILD_COUNTRY ?= CN
-BUILD_ARGS := --build-arg REGISTRY=$(REGISTRY) --build-arg BUILD_COUNTRY=$(BUILD_COUNTRY) --build-arg GIT_VERSION=$(VER) --build-arg PDFCPU_VERSION=$(PDFCPU_VERSION) --build-arg PDFCPU_BASE_URL=$(PDFCPU_BASE_URL) --build-arg PREFETCH_MODELS=$(PREFETCH_MODELS) --build-arg MODEL_MIRROR=$(MODEL_MIRROR)
+BUILD_ARGS := --build-arg REGISTRY=$(REGISTRY) --build-arg BASE_IMAGE=$(BASE_IMAGE) --build-arg BUILD_COUNTRY=$(BUILD_COUNTRY) --build-arg GIT_VERSION=$(VER) --build-arg PREFETCH_MODELS=$(PREFETCH_MODELS) --build-arg MODEL_MIRROR=$(MODEL_MIRROR)
+BASE_BUILD_ARGS := --build-arg REGISTRY=$(REGISTRY) --build-arg BUILD_COUNTRY=$(BUILD_COUNTRY) --build-arg PDFCPU_VERSION=$(PDFCPU_VERSION) --build-arg PDFCPU_BASE_URL=$(PDFCPU_BASE_URL)
 
 all: docker
 
@@ -89,10 +92,25 @@ web-install:
 web: web-install
 	cd web && npm run build
 
-docker: pdfcpu
+docker:
 	docker build --pull --platform=$(PLATFORM) $(BUILD_ARGS) -f Dockerfile -t $(IMAGE):latest -t $(IMAGE):$(VER) --target production .
 
+# 使用本地构建的 pdftools_base，无需先推送基础镜像
+docker-local:
+	docker build --platform=$(PLATFORM) $(BUILD_ARGS) --build-arg BASE_IMAGE=$(BASE_IMAGE_NAME):latest \
+		-f Dockerfile -t $(IMAGE):latest -t $(IMAGE):$(VER) --target production .
+
 build: docker
+
+build-base: pdfcpu
+	docker build --pull --platform=$(PLATFORM) $(BASE_BUILD_ARGS) \
+		-f Dockerfile.base -t $(BASE_IMAGE_NAME):latest -t $(BASE_IMAGE_NAME):$(VER) .
+
+build-base-multiarch: pdfcpu-amd64 pdfcpu-arm64
+	docker buildx build --pull --platform=linux/amd64,linux/arm64 \
+		--builder $(BUILDER) $(BASE_BUILD_ARGS) \
+		-f Dockerfile.base -t $(BASE_IMAGE_NAME):latest -t $(BASE_IMAGE_NAME):$(VER) \
+		--load .
 
 setup-multiarch:
 	docker run --privileged --rm tonistiigi/binfmt --install all
@@ -108,6 +126,10 @@ build-multiarch: pdfcpu-amd64 pdfcpu-arm64
 push:
 	docker push $(IMAGE):latest
 	docker push $(IMAGE):$(VER)
+
+push-base:
+	docker push $(BASE_IMAGE_NAME):latest
+	docker push $(BASE_IMAGE_NAME):$(VER)
 
 serve: web
 	python -m backend serve --host 127.0.0.1 --port 8080 --data-dir ./data
