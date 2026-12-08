@@ -22,7 +22,8 @@
 ### Docker
 
 ```bash
-make docker
+make build-base      # 首次构建基础镜像 poxenstudio/pdftools_base
+make docker-local    # 基于本地基础镜像构建应用镜像
 
 mkdir -p data
 docker run -d --name pdftools -p 8080:80 \
@@ -282,21 +283,31 @@ web/            Vue 3 + Vuetify 前端
 tests/          pytest 单元与 API 测试
 conf/           supervisord 配置
 docker/         容器入口脚本
+Dockerfile.base 基础镜像：系统包、pdfcpu、Docling/MinerU venv
 ```
 
 ## 构建镜像
 
+镜像分两层：`poxenstudio/pdftools_base` 预置系统包、pdfcpu 以及 Docling/MinerU 独立 venv，变化较少；应用镜像只叠加本项目代码和前端资源。
+
 ```bash
-make docker          # 构建当前架构镜像
+make build-base      # 构建基础镜像 poxenstudio/pdftools_base（本地架构）
+make docker          # 构建应用镜像，默认拉取 docker.1ms.run/poxenstudio/pdftools_base:latest
+make docker-local    # 使用本地构建的 pdftools_base，无需先推送
 make setup-multiarch # 安装 binfmt 并创建 buildx builder
-make build-multiarch # 构建 amd64/arm64 并推送
+make build-base-multiarch # 构建并推送 amd64/arm64 基础镜像
+make build-multiarch      # 构建 amd64/arm64 应用镜像
 make push            # 推送 latest 和当前分支标签
+make push-base       # 推送基础镜像 latest 和当前分支标签
 ```
+
+基础镜像只在系统包、pdfcpu 版本或 `requirements-docling.txt`、`requirements-mineru.txt` 变化时需要重建；日常改动重新执行 `make docker` 即可。
 
 构建参数可在命令行覆盖，例如：
 
 ```bash
 make docker REGISTRY=docker.io PDFCPU_VERSION=v0.16.4 PREFETCH_MODELS=1
+make build-base BASE_IMAGE_NAME=registry.example.com/poxenstudio/pdftools_base
 ```
 
 `PREFETCH_MODELS=1` 会在构建期把模型下载到 `/opt/models`，运行时通过入口脚本软链到 `/data/models`。
@@ -313,7 +324,7 @@ make wheels         # 当前构建平台
 
 Dockerfile 通过 BuildKit bind mount 使用对应目录，不会把 wheel 写进最终镜像；目录为空时仍会回退到 PyPI。
 
-pdfcpu 同样可以按平台预先下载，`make docker` 会自动检查缓存：
+pdfcpu 同样可以按平台预先下载，`make build-base` 会自动检查缓存：
 
 ```bash
 make pdfcpu         # 当前构建平台，保存到 packages/<arch>/pdfcpu
