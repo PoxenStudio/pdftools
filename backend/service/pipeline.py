@@ -10,7 +10,12 @@ from backend.engines import build_engine_chain
 from backend.engines.base import Engine, PageArtifact, PageInput
 from backend.epub.builder import EpubResult, build_epub
 from backend.epub.metadata import resolve_metadata
-from backend.errors import AllPagesFailed, EngineUnavailable, UsageError
+from backend.errors import (
+    AllPagesFailed,
+    EngineUnavailable,
+    FormulaRecognitionFailed,
+    UsageError,
+)
 from backend.pdf.loader import PagePlan, PdfLoader, parse_page_selection
 from backend.pdf.preprocess import PreprocessOptions, preprocess_image
 from backend.pdf.render import render_page_image
@@ -87,13 +92,20 @@ def _ocr_page(
 
 
 def _page_image_markdown(
-    loader: PdfLoader, plan: PagePlan, workdir: Workdir, options: ConvertOptions
+    loader: PdfLoader,
+    plan: PagePlan,
+    workdir: Workdir,
+    options: ConvertOptions,
+    label: str = "",
 ) -> str:
     image = render_page_image(loader.page(plan.page_number), options.dpi)
     image = preprocess_image(image, _preprocess_options())
     name = f"page_{plan.page_number:04d}.webp"
     image.save(workdir.assets_dir / name, format="WEBP", quality=85)
-    return f"![插图](assets/{name})"
+    text = f"![{label or '插图'}](assets/{name})"
+    if label:
+        return f"**{label}**\n\n{text}"
+    return text
 
 
 def _convert_with_retry(
@@ -107,6 +119,8 @@ def _convert_with_retry(
     for attempt in range(2):
         try:
             return _ocr_page(engine, loader, plan, workdir, options)
+        except FormulaRecognitionFailed:
+            raise
         except Exception as exc:
             last_error = exc
             LOGGER.warning(
@@ -129,6 +143,8 @@ def _convert_with_fallback(
     for index, engine in enumerate(engines):
         try:
             artifact = _convert_with_retry(engine, loader, plan, workdir, options)
+        except FormulaRecognitionFailed:
+            raise
         except Exception as exc:
             last_error = exc
             if not options.fallback or index == len(engines) - 1:
@@ -251,6 +267,22 @@ def convert(options: ConvertOptions, progress: ProgressCallback | None = None) -
                             images=0,
                             headings=0,
                         )
+                except FormulaRecognitionFailed as exc:
+                    label = f"第 {plan.page_number} 页公式识别失败，已回退为原页图片"
+                    markdown = _page_image_markdown(loader, plan, workdir, options, label=label)
+                    record = PageRecord(
+                        page=plan.page_number,
+                        engine="image",
+                        sec=time.monotonic() - page_started,
+                        chars=0,
+                        tables=0,
+                        images=1,
+                        status="fallback",
+                        error=f"公式识别失败：{exc}",
+                    )
+                    LOGGER.warning(
+                        "page_formula_fallback page=%s reason=%s", plan.page_number, exc
+                    )
                 except Exception as exc:
                     fallback_error: Exception | None = None
                     try:
@@ -325,7 +357,7 @@ def convert(options: ConvertOptions, progress: ProgressCallback | None = None) -
             if progress:
                 progress(index, len(plans), record)
 
-        if ocr_attempted and not ocr_succeeded:
+        if ocr_attempted and not ocr_succeeded and not report.fallback_pages:
             report.elapsed_sec = time.monotonic() - started
             raise AllPagesFailed("all pages failed")
         if report.ok_pages == 0:

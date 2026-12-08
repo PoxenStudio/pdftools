@@ -438,6 +438,7 @@ class JobManager:
             "progress": {"total": pages, "done": 0, "percent": 0.0},
             "stats": {"chars": 0, "tables": 0, "images": 0, "failed": 0},
             "failed_pages": [],
+            "fallback_pages": [],
             "warnings": [],
             "error": None,
             "created_at": now_iso(),
@@ -635,6 +636,7 @@ class JobManager:
         job["status"] = "queued"
         job["error"] = None
         job["failed_pages"] = []
+        job["fallback_pages"] = []
         job["warnings"] = []
         job["stats"] = {"chars": 0, "tables": 0, "images": 0, "failed": 0}
         job["progress"]["done"] = 0
@@ -703,6 +705,7 @@ class JobManager:
         job["finished_at"] = None
         job["error"] = None
         job["failed_pages"] = []
+        job["fallback_pages"] = []
         job["warnings"] = []
         job["stats"] = {"chars": 0, "tables": 0, "images": 0, "failed": 0}
         job["progress"]["done"] = 0
@@ -799,6 +802,11 @@ class JobManager:
                     if page and page not in job["failed_pages"]:
                         job["failed_pages"].append(page)
                         job["stats"]["failed"] = len(job["failed_pages"])
+                elif event.get("status") == "fallback":
+                    page = int(event.get("page") or 0)
+                    pages = job.setdefault("fallback_pages", [])
+                    if page and page not in pages:
+                        pages.append(page)
                 changed = True
             elif kind == "error":
                 job["error"] = str(event.get("message") or "转换失败")
@@ -821,6 +829,7 @@ class JobManager:
             job["stats"]["tables"] = int(report.get("tables", 0))
             job["stats"]["images"] = int(report.get("images", 0))
             job["failed_pages"] = list(report.get("failed_pages", []))
+            job["fallback_pages"] = list(report.get("fallback_pages", []))
             job["stats"]["failed"] = len(job["failed_pages"])
             job["progress"]["total"] = int(report.get("pages", job["progress"].get("total", 0)))
         if job["status"] == "canceling":
@@ -830,7 +839,11 @@ class JobManager:
         if has_epub:
             job["result"] = {"epub": "output.epub", "report": "output.report.json"}
         if exit_code in {0, 6} and has_epub:
-            status = "partial" if job["failed_pages"] or exit_code == 6 else "succeeded"
+            status = (
+                "partial"
+                if job["failed_pages"] or job.get("fallback_pages") or exit_code == 6
+                else "succeeded"
+            )
             self._finish(job, status)
         else:
             error = job.get("error") or self._error_message(job_dir, exit_code)

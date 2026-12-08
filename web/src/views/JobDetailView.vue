@@ -345,6 +345,13 @@ function jumpToPage(target: number): void {
   void loadPage(target)
 }
 
+function pageStatusLabel(status: string): string {
+  if (status === 'fallback') return '识别失败，已回退图片'
+  if (status === 'ok') return '成功'
+  if (status === 'failed') return '失败'
+  return status
+}
+
 async function loadReport(): Promise<void> {
   if (!jobId.value) {
     return
@@ -589,6 +596,24 @@ function downloadEpub(): void {
           </div>
         </AppPanel>
 
+        <AppPanel v-if="job.fallback_pages?.length" title="回退页">
+          <p class="job-detail__hint">
+            以下页面公式识别失败，已回退为原页图片。
+          </p>
+          <div class="job-detail__chips">
+            <v-btn
+              v-for="pageNo in job.fallback_pages"
+              :key="pageNo"
+              size="small"
+              variant="tonal"
+              color="info"
+              @click="jumpToPage(pageNo)"
+            >
+              第 {{ pageNo }} 页
+            </v-btn>
+          </div>
+        </AppPanel>
+
         <div class="job-detail__grid">
           <AppPanel title="基本信息">
             <dl class="job-detail__rows">
@@ -687,7 +712,7 @@ function downloadEpub(): void {
               @click="lastPage"
             />
             <span v-if="pagePreview" class="job-pages__meta">
-              {{ pagePreview.status }} · {{ pagePreview.engine }}
+              {{ pageStatusLabel(pagePreview.status) }} · {{ pagePreview.engine }}
             </span>
           </div>
 
