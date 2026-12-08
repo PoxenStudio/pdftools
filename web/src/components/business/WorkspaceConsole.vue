@@ -261,7 +261,6 @@ function cleanOptions(): Record<string, unknown> {
 
     <div class="workspace-console__main at-stack">
       <div class="workspace-console__intro">
-        <h2 class="workspace-console__question">这份文档，你想怎么用？</h2>
         <p class="workspace-console__desc">
           先选工具，再调整参数。只有开始执行时才会消费上传会话。
         </p>
