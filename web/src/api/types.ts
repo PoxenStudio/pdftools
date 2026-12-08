@@ -174,6 +174,7 @@ export interface Settings {
   mirror: MirrorName
   mirror_url: string
   auto_download: boolean
+  cleanup_hour: number
 }
 
 export interface OpenAIUpdate {
@@ -200,6 +201,13 @@ export interface SettingsUpdate {
   mirror?: MirrorName
   mirror_url?: string
   auto_download?: boolean
+  cleanup_hour?: number
+}
+
+export interface CleanupResult {
+  jobs: number
+  uploads: number
+  tools: number
 }
 
 export interface ModelFileInfo {

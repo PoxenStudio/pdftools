@@ -15,7 +15,7 @@
 - 内嵌 WebUI：上传、任务队列、页级进度、中间稿预览、EPUB 下载、系统诊断。
 - 模型自动下载，支持 ModelScope、HF 镜像、Hugging Face 和自定义源。
 - 16 个 PDF 工具：合并、拆分、旋转、压缩、加解密、水印增删、页码、元数据、文本/图片提取、格式转换等。
-- 单个 Docker 镜像同时支持 linux/amd64 与 linux/arm64。
+- 支持 linux/amd64 与 linux/arm64。
 
 ## 快速开始
 

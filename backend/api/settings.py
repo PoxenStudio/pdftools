@@ -30,6 +30,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "mirror": "auto",
     "mirror_url": "",
     "auto_download": True,
+    "cleanup_hour": 0,
 }
 
 
@@ -145,7 +146,16 @@ class SettingsManager:
             raise ApiError(400, "invalid_settings", "请求体必须是对象")
         _reject_unknown(
             payload,
-            {"default_engine", "allow_remote", "openai", "deepseek_ocr", "mirror", "mirror_url", "auto_download"},
+            {
+                "default_engine",
+                "allow_remote",
+                "openai",
+                "deepseek_ocr",
+                "mirror",
+                "mirror_url",
+                "auto_download",
+                "cleanup_hour",
+            },
             "settings",
         )
         candidate = copy.deepcopy(self._data)
@@ -170,6 +180,14 @@ class SettingsManager:
             if not isinstance(payload["auto_download"], bool):
                 raise ApiError(400, "invalid_settings", "auto_download 必须是布尔值")
             candidate["auto_download"] = payload["auto_download"]
+        if "cleanup_hour" in payload:
+            hour = payload["cleanup_hour"]
+            if isinstance(hour, bool) or not isinstance(hour, (int, float)) or int(hour) != hour:
+                raise ApiError(400, "invalid_settings", "cleanup_hour 必须是 0~23 的整数")
+            hour = int(hour)
+            if not 0 <= hour <= 23:
+                raise ApiError(400, "invalid_settings", "cleanup_hour 必须在 0~23 之间")
+            candidate["cleanup_hour"] = hour
 
         if "openai" in payload:
             section = _require_object(payload["openai"], "openai")

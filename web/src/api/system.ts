@@ -1,6 +1,7 @@
 import { request } from './client'
 import type {
   Capabilities,
+  CleanupResult,
   DownloadStart,
   DownloadTask,
   ModelsResponse,
@@ -19,6 +20,10 @@ export function getSettings(signal?: AbortSignal): Promise<Settings> {
 
 export function updateSettings(payload: SettingsUpdate): Promise<Settings> {
   return request<Settings>('/system/settings', { method: 'PUT', body: payload })
+}
+
+export function runCleanup(): Promise<CleanupResult> {
+  return request<CleanupResult>('/system/cleanup', { method: 'POST' })
 }
 
 export function getModels(signal?: AbortSignal): Promise<ModelsResponse> {

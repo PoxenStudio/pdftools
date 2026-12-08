@@ -9,7 +9,7 @@ import sys
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import quote
 
 import fitz
@@ -53,6 +53,14 @@ ASSET_ATTRIBUTES = {
 
 def new_id() -> str:
     return f"{datetime.now().strftime('%Y%m%d%H%M%S')}-{secrets.token_hex(3)}"
+
+
+def seconds_until_hour(hour: int, now: datetime | None = None) -> float:
+    current = now or datetime.now()
+    target = current.replace(hour=hour, minute=0, second=0, microsecond=0)
+    if target <= current:
+        target += timedelta(days=1)
+    return (target - current).total_seconds()
 
 
 def sanitize_filename(name: str) -> str:
@@ -199,6 +207,9 @@ class JobManager:
         self._idempotency: dict[str, tuple[str, datetime]] = {}
         self.downloads: Any = None
         self.gate: asyncio.Lock | None = None
+        self.on_cleanup: Callable[[], None] | None = None
+        self._cleanup_wake = asyncio.Event()
+        self._cleanup_runner: asyncio.Task[None] | None = None
         self.project_root = Path(__file__).resolve().parents[2]
 
     async def start(self) -> None:
@@ -207,17 +218,25 @@ class JobManager:
         self.store.cleanup(self.retention_days, self.upload_ttl_hours)
         self._restore()
         self._runner = asyncio.create_task(self._run_loop())
+        self._cleanup_runner = asyncio.create_task(self._cleanup_loop())
         LOGGER.info("job_manager_started pending=%s queue_limit=%s", len(self.pending), self.queue_size)
 
     async def stop(self) -> None:
         self._stopping = True
         self._wake.set()
+        self._cleanup_wake.set()
         if self._current is not None and self._current.returncode is None:
             self._current.terminate()
             try:
                 await asyncio.wait_for(self._current.wait(), timeout=5)
             except asyncio.TimeoutError:
                 self._current.kill()
+        if self._cleanup_runner is not None:
+            self._cleanup_runner.cancel()
+            try:
+                await self._cleanup_runner
+            except asyncio.CancelledError:
+                pass
         if self._runner is not None:
             self._runner.cancel()
             try:
@@ -225,6 +244,45 @@ class JobManager:
             except asyncio.CancelledError:
                 pass
         LOGGER.info("job_manager_stopped")
+
+    def reschedule_cleanup(self) -> None:
+        self._cleanup_wake.set()
+
+    def cleanup_now(self) -> dict[str, int]:
+        result = self.store.cleanup(self.retention_days, self.upload_ttl_hours)
+        for job_id in list(self.jobs):
+            if not self.store.job_path(job_id).exists():
+                self.jobs.pop(job_id, None)
+                if job_id in self.pending:
+                    self.pending.remove(job_id)
+        if self.on_cleanup is not None:
+            self.on_cleanup()
+        return result
+
+    async def _cleanup_loop(self) -> None:
+        while not self._stopping:
+            try:
+                hour = int(self.settings.data.get("cleanup_hour", 0) or 0)
+            except (TypeError, ValueError):
+                hour = 0
+            if not 0 <= hour <= 23:
+                hour = 0
+            try:
+                await asyncio.wait_for(self._cleanup_wake.wait(), timeout=seconds_until_hour(hour))
+                self._cleanup_wake.clear()
+                continue
+            except asyncio.TimeoutError:
+                pass
+            try:
+                result = self.cleanup_now()
+                LOGGER.info(
+                    "scheduled_cleanup jobs=%s uploads=%s tools=%s",
+                    result["jobs"],
+                    result["uploads"],
+                    result["tools"],
+                )
+            except Exception:
+                LOGGER.exception("scheduled_cleanup_failed")
 
     def _restore(self) -> None:
         restored = 0

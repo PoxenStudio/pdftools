@@ -43,6 +43,7 @@ def create_app(data_dir: Path, queue_size: int | None = None) -> FastAPI:
     gate = asyncio.Lock()
     manager.gate = gate
     tools = ToolManager(store, gate=gate)
+    manager.on_cleanup = tools.prune_removed
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

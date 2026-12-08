@@ -1,6 +1,7 @@
 import json
 import stat
 import time
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import fitz
@@ -70,6 +71,49 @@ def test_settings_validation(tmp_path: Path) -> None:
         assert client.put("/api/system/settings", json={"default_engine": "unknown"}).status_code == 400
         assert client.put("/api/system/settings", json={"unknown_field": 1}).status_code == 400
         assert client.put("/api/system/settings", json={"default_engine": "openai"}).status_code == 400
+        assert client.get("/api/system/settings").json()["cleanup_hour"] == 0
+        assert client.put("/api/system/settings", json={"cleanup_hour": -1}).status_code == 400
+        assert client.put("/api/system/settings", json={"cleanup_hour": 24}).status_code == 400
+        assert client.put("/api/system/settings", json={"cleanup_hour": 1.5}).status_code == 400
+        assert client.put("/api/system/settings", json={"cleanup_hour": "3"}).status_code == 400
+        updated = client.put("/api/system/settings", json={"cleanup_hour": 3})
+        assert updated.status_code == 200
+        assert updated.json()["cleanup_hour"] == 3
+
+
+def test_manual_cleanup_removes_expired_job(tmp_path: Path) -> None:
+    data_dir = tmp_path / "data"
+    app = create_app(data_dir)
+    with TestClient(app) as client:
+        job_dir = data_dir / "jobs" / "old-job"
+        job_dir.mkdir(parents=True)
+        finished_at = (datetime.now().astimezone() - timedelta(days=10)).isoformat(timespec="seconds")
+        (job_dir / "job.json").write_text(
+            json.dumps(
+                {
+                    "schema_version": 1,
+                    "id": "old-job",
+                    "status": "succeeded",
+                    "finished_at": finished_at,
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        response = client.post("/api/system/cleanup")
+
+        assert response.status_code == 200
+        assert response.json() == {"jobs": 1, "uploads": 0, "tools": 0}
+        assert not job_dir.exists()
+
+
+def test_seconds_until_hour() -> None:
+    from backend.api.jobs import seconds_until_hour
+
+    now = datetime(2026, 1, 1, 10, 30)
+    assert seconds_until_hour(12, now) == 5400
+    assert seconds_until_hour(0, now) == 48600
+    assert seconds_until_hour(10, now) == 84600
 
 
 def test_upload_convert_download_lifecycle(tmp_path: Path) -> None:

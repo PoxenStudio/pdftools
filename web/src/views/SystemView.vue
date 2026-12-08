@@ -8,8 +8,9 @@ import AppPage from '@/components/base/AppPage.vue'
 import AppPanel from '@/components/base/AppPanel.vue'
 import AppStatusTag from '@/components/base/AppStatusTag.vue'
 import { errorMessage } from '@/api/client'
-import { cancelModelDownload, getModelDownload, startModelDownload } from '@/api/system'
+import { cancelModelDownload, getModelDownload, runCleanup, startModelDownload } from '@/api/system'
 import type {
+  CleanupResult,
   DownloadTask,
   EngineName,
   MirrorName,
@@ -48,6 +49,7 @@ interface SettingsForm {
   mirror: MirrorName
   mirror_url: string
   auto_download: boolean
+  cleanup_hour: number
 }
 
 const ENGINE_KEYS: EngineName[] = ['docling', 'mineru', 'openai', 'deepseek-ocr']
@@ -63,6 +65,11 @@ const PURPOSE_ITEMS = [
   { title: '文字识别', value: 'text_recognition' },
   { title: '复杂版面识别', value: 'rich_layout_recognition' },
 ]
+
+const CLEANUP_HOUR_ITEMS = Array.from({ length: 24 }, (_, hour) => ({
+  title: `${String(hour).padStart(2, '0')}:00`,
+  value: hour,
+}))
 
 const system = useSystemStore()
 const toast = useToastStore()
@@ -87,6 +94,7 @@ const form = reactive<SettingsForm>({
   mirror: 'auto',
   mirror_url: '',
   auto_download: true,
+  cleanup_hour: 0,
 })
 
 const saveError = ref<string | null>(null)
@@ -97,6 +105,8 @@ const testResults = reactive<Record<RemoteProvider, string>>({
 })
 const clearProvider = ref<RemoteProvider | null>(null)
 const clearing = ref(false)
+const cleaning = ref(false)
+const cleanupResult = ref<CleanupResult | null>(null)
 
 const download = ref<DownloadTask | null>(null)
 const startingModel = ref<string | null>(null)
@@ -210,6 +220,7 @@ watch(
     form.mirror = value.mirror
     form.mirror_url = value.mirror_url
     form.auto_download = value.auto_download
+    form.cleanup_hour = value.cleanup_hour
     saveError.value = null
   },
   { immediate: true },
@@ -241,6 +252,7 @@ function buildPayload(): SettingsUpdate {
     mirror: form.mirror,
     mirror_url: form.mirror_url,
     auto_download: form.auto_download,
+    cleanup_hour: form.cleanup_hour,
     openai: {
       base_url: form.openai.base_url,
       model: form.openai.model,
@@ -375,6 +387,19 @@ async function cancelDownload(): Promise<void> {
     toast.error(errorMessage(error))
   } finally {
     canceling.value = false
+  }
+}
+
+async function cleanupNow(): Promise<void> {
+  cleaning.value = true
+  cleanupResult.value = null
+  try {
+    cleanupResult.value = await runCleanup()
+    toast.success('清理完成')
+  } catch (error) {
+    toast.error(errorMessage(error))
+  } finally {
+    cleaning.value = false
   }
 }
 
@@ -689,11 +714,10 @@ onBeforeUnmount(stopPolling)
               <v-switch
                 v-model="form.allow_remote"
                 label="允许把页面图发送到远程接口"
+                density="compact"
+                hide-details
                 :disabled="system.saving"
               />
-              <p class="system-form__hint">
-                默认关闭。关闭时远程引擎不可用，任务级开关也必须显式开启。
-              </p>
             </div>
           </div>
         </AppPanel>
@@ -850,11 +874,41 @@ onBeforeUnmount(stopPolling)
               <v-switch
                 v-model="form.auto_download"
                 label="任务开始时自动下载缺失模型"
+                density="compact"
+                hide-details
                 :disabled="system.saving"
               />
-              <p class="system-form__hint">缺失模型可在“状态”页的“模型”区块手动下载。</p>
             </div>
           </div>
+        </AppPanel>
+
+        <AppPanel title="存储清理" subtitle="每天在指定小时自动清理过期任务与上传会话">
+          <div class="system-form__grid">
+            <v-select
+              v-model="form.cleanup_hour"
+              :items="CLEANUP_HOUR_ITEMS"
+              item-title="title"
+              item-value="value"
+              label="每天执行小时"
+              :disabled="system.saving"
+            />
+            <div class="system-form__switch">
+              <v-btn
+                variant="tonal"
+                prepend-icon="mdi-broom"
+                :loading="cleaning"
+                :disabled="system.saving"
+                @click="cleanupNow"
+              >
+                立即清理
+              </v-btn>
+              <p class="system-form__hint">24 小时制，默认 00:00。保存设置后按新的小时执行。</p>
+            </div>
+          </div>
+          <p v-if="cleanupResult" class="system-form__result" role="status">
+            已删除任务 {{ cleanupResult.jobs }} 个、上传会话 {{ cleanupResult.uploads }} 个、工具任务
+            {{ cleanupResult.tools }} 个。
+          </p>
         </AppPanel>
 
         <AppPanel v-if="saveError" title="保存失败">

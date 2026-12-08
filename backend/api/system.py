@@ -69,8 +69,20 @@ def create_system_router(
             raise ApiError(400, "invalid_json", "请求体必须是 JSON") from exc
         status = engine_availability(settings)
         updated = settings.update(payload, engine_available=lambda name: status.get(name, False))
+        manager.reschedule_cleanup()
         LOGGER.info("settings_updated default_engine=%s allow_remote=%s", updated.get("default_engine"), updated.get("allow_remote"))
         return updated
+
+    @router.post("/system/cleanup")
+    async def cleanup_now() -> dict[str, int]:
+        result = manager.cleanup_now()
+        LOGGER.info(
+            "manual_cleanup jobs=%s uploads=%s tools=%s",
+            result["jobs"],
+            result["uploads"],
+            result["tools"],
+        )
+        return result
 
     @router.get("/system/models")
     async def list_models() -> dict[str, Any]:

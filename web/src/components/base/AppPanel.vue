@@ -105,12 +105,13 @@ function toggle(): void {
   justify-content: space-between;
   gap: var(--at-space-3);
   min-height: 48px;
-  padding: 0 var(--at-space-4);
+  padding: var(--at-space-3) var(--at-space-4);
   border-bottom: 1px solid var(--at-border-soft);
 }
 
 .app-panel--dense .app-panel__header {
   min-height: 40px;
+  padding: var(--at-space-1) var(--at-space-4);
 }
 
 .app-panel__heading {

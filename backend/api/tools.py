@@ -160,6 +160,13 @@ class ToolManager:
         if restored:
             self._wake.set()
 
+    def prune_removed(self) -> None:
+        for task_id in list(self.tasks):
+            if not self.store.tool_task_path(task_id).exists():
+                self.tasks.pop(task_id, None)
+                if task_id in self.pending:
+                    self.pending.remove(task_id)
+
     def summary(self) -> dict[str, Any]:
         running = next(
             (tid for tid, task in self.tasks.items() if task.get("status") == "running"), None
