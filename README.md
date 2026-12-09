@@ -351,4 +351,4 @@ npm run build
 
 ## 许可
 
-本项目以 AGPL-3.0-only 发布，完整文本见 [LICENSE](LICENSE)。镜像内第三方组件的来源与许可见 [NOTICE](NOTICE)。
+本项目以 BSD 2-Clause License 发布，完整文本见 [LICENSE](LICENSE)。镜像内第三方组件的来源与许可见 [NOTICE](NOTICE)。
