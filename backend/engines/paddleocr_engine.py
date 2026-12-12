@@ -161,7 +161,9 @@ class _PaddleOCREngineBase:
             from paddleocr import PaddleOCR
 
             return PaddleOCR(
+                text_detection_model_name="PP-OCRv5_mobile_det",
                 text_detection_model_dir=str(dirs["PP-OCRv5_mobile_det"]),
+                text_recognition_model_name="PP-OCRv5_mobile_rec",
                 text_recognition_model_dir=str(dirs["PP-OCRv5_mobile_rec"]),
                 use_doc_orientation_classify=False,
                 use_doc_unwarping=False,
@@ -172,21 +174,33 @@ class _PaddleOCREngineBase:
 
         formula_dir = _model_root() / FORMULA_MODEL
         return PPStructureV3(
+            layout_detection_model_name="PP-DocLayout_plus-L",
             layout_detection_model_dir=str(dirs["PP-DocLayout_plus-L"]),
+            region_detection_model_name="PP-DocBlockLayout",
             region_detection_model_dir=str(dirs["PP-DocBlockLayout"]),
+            text_detection_model_name="PP-OCRv5_server_det",
             text_detection_model_dir=str(dirs["PP-OCRv5_server_det"]),
+            text_recognition_model_name="PP-OCRv5_server_rec",
             text_recognition_model_dir=str(dirs["PP-OCRv5_server_rec"]),
+            textline_orientation_model_name="PP-LCNet_x1_0_textline_ori",
             textline_orientation_model_dir=str(dirs["PP-LCNet_x1_0_textline_ori"]),
+            table_classification_model_name="PP-LCNet_x1_0_table_cls",
             table_classification_model_dir=str(dirs["PP-LCNet_x1_0_table_cls"]),
+            wired_table_structure_recognition_model_name="SLANeXt_wired",
             wired_table_structure_recognition_model_dir=str(dirs["SLANeXt_wired"]),
+            wireless_table_structure_recognition_model_name="SLANet_plus",
             wireless_table_structure_recognition_model_dir=str(dirs["SLANet_plus"]),
+            wired_table_cells_detection_model_name="RT-DETR-L_wired_table_cell_det",
             wired_table_cells_detection_model_dir=str(
                 dirs["RT-DETR-L_wired_table_cell_det"]
             ),
+            wireless_table_cells_detection_model_name="RT-DETR-L_wireless_table_cell_det",
             wireless_table_cells_detection_model_dir=str(
                 dirs["RT-DETR-L_wireless_table_cell_det"]
             ),
+            table_orientation_classify_model_name="PP-LCNet_x1_0_doc_ori",
             table_orientation_classify_model_dir=str(dirs["PP-LCNet_x1_0_doc_ori"]),
+            formula_recognition_model_name=FORMULA_MODEL if formula else None,
             formula_recognition_model_dir=str(formula_dir) if formula else None,
             use_doc_orientation_classify=False,
             use_doc_unwarping=False,
