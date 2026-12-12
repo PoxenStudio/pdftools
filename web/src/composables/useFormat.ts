@@ -65,6 +65,8 @@ export const ENGINE_LABELS: Record<EngineName, string> = {
   auto: '自动选择',
   docling: 'Docling',
   mineru: 'MinerU',
+  paddleocr: 'PaddleOCR 文字识别',
+  'paddleocr-structure': 'PaddleOCR 结构解析',
   openai: 'OpenAI 兼容接口',
   'deepseek-ocr': 'DeepSeek OCR',
 }

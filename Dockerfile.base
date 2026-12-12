@@ -21,7 +21,7 @@ RUN if [ "$BUILD_COUNTRY" = "CN" ]; then \
     fi; \
     apt-get update \
     && apt-get install -y --no-install-recommends \
-        ca-certificates curl fonts-noto-cjk libcap2-bin libgl1 libglib2.0-0 supervisor xz-utils \
+        ca-certificates curl fonts-noto-cjk libcap2-bin libgl1 libglib2.0-0 libgomp1 supervisor xz-utils \
     && setcap cap_net_bind_service=+ep "$(readlink -f /usr/local/bin/python)" \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*
 COPY docker/pip-install.sh /usr/local/bin/pip-install
@@ -63,8 +63,24 @@ RUN --mount=type=bind,from=wheel-cache,source=/wheels,target=/wheels \
     sh /usr/local/bin/pip-install /opt/venv/mineru/bin/pip -r /tmp/requirements-mineru.txt \
     && /opt/venv/mineru/bin/python -c "import mineru; print('mineru import ok')"
 
+FROM base AS paddleocr-venv
+ARG TARGETARCH
+COPY requirements-paddleocr.txt /tmp/requirements-paddleocr.txt
+RUN --mount=type=bind,from=wheel-cache,source=/wheels,target=/wheels \
+    arch="${TARGETARCH:-$(uname -m)}"; \
+    case "$arch" in \
+        amd64|x86_64) \
+            python -m venv /opt/venv/paddleocr \
+            && sh /usr/local/bin/pip-install /opt/venv/paddleocr/bin/pip -r /tmp/requirements-paddleocr.txt \
+            && /opt/venv/paddleocr/bin/python -c "import paddle, paddleocr; print('paddleocr import ok')" ;; \
+        *) \
+            mkdir -p /opt/venv/paddleocr ;; \
+    esac
+
 FROM base AS final
 ENV DOCLING_VENV=/opt/venv/docling \
-    MINERU_VENV=/opt/venv/mineru
+    MINERU_VENV=/opt/venv/mineru \
+    PADDLEOCR_VENV=/opt/venv/paddleocr
 COPY --from=docling-venv /opt/venv/docling /opt/venv/docling
 COPY --from=mineru-venv /opt/venv/mineru /opt/venv/mineru
+COPY --from=paddleocr-venv /opt/venv/paddleocr /opt/venv/paddleocr

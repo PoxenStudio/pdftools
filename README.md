@@ -7,7 +7,7 @@
 ## 功能
 
 - PDF 文字层检测：文字层可用时直接抽取，否则按图像页 OCR。
-- 三个本地/远程识别引擎：Docling、MinerU、OpenAI 兼容接口，另支持 DeepSeek OCR。
+- 本地与远程识别引擎：Docling、MinerU、PaddleOCR（文字识别与结构解析）、OpenAI 兼容接口、DeepSeek OCR。
 - 页面渲染、灰度/去噪/去斜预处理，页眉页脚与页码剔除，段落合并。
 - 标题识别与章节切分，生成 EPUB3 的 nav 和 ncx，支持封面、元数据和目录层级。
 - 表格转 HTML 表格，插图按阅读顺序提取并打包。
@@ -78,9 +78,14 @@ python3.12 -m venv /opt/venv/docling
 
 python3.12 -m venv /opt/venv/mineru
 /opt/venv/mineru/bin/pip install -r requirements-mineru.txt
+
+python3.12 -m venv /opt/venv/paddleocr
+/opt/venv/paddleocr/bin/pip install -r requirements-paddleocr.txt
 ```
 
-代码默认从 `/opt/venv/docling`、`/opt/venv/mineru` 加载引擎，可用 `DOCLING_VENV`、`MINERU_VENV` 指向其他路径。pdfcpu 可以放到 `/usr/local/bin/pdfcpu`，或用 `PDFCPU_BIN` 指定。
+代码默认从 `/opt/venv/docling`、`/opt/venv/mineru`、`/opt/venv/paddleocr` 加载引擎，可用 `DOCLING_VENV`、`MINERU_VENV`、`PADDLEOCR_VENV` 指向其他路径。pdfcpu 可以放到 `/usr/local/bin/pdfcpu`，或用 `PDFCPU_BIN` 指定。
+
+`paddlepaddle` 只提供 Linux x86_64 与 macOS arm64 轮子，因此 PaddleOCR 引擎只在 amd64 镜像中安装；arm64 容器内该引擎显示为不可用。
 
 ## CLI
 
@@ -113,7 +118,7 @@ pdftools serve --host 127.0.0.1 --port 8080 --data-dir ./data
 | --- | --- | --- |
 | `input` | 必填 | 输入 PDF |
 | `-o, --output` | 同名 `.epub` | 输出路径 |
-| `--engine` | `auto` | `auto` / `docling` / `mineru` / `openai` / `deepseek-ocr` |
+| `--engine` | `auto` | `auto` / `docling` / `mineru` / `paddleocr` / `paddleocr-structure` / `openai` / `deepseek-ocr` |
 | `--fallback` | 关 | 开启逐页引擎降级 |
 | `--allow-remote` | 关 | 允许把页面图发给远程接口 |
 | `--dpi` | 250 | 渲染分辨率，远程引擎会降到 150 |
@@ -192,6 +197,7 @@ WebUI 配置保存在数据目录的 `settings.json`，优先级为 `settings.js
 | `DEEPSEEK_API_KEY` | 空 | DeepSeek OCR 密钥 |
 | `DOCLING_VENV` | `/opt/venv/docling` | Docling 虚拟环境 |
 | `MINERU_VENV` | `/opt/venv/mineru` | MinerU 虚拟环境 |
+| `PADDLEOCR_VENV` | `/opt/venv/paddleocr` | PaddleOCR 虚拟环境（仅 amd64） |
 | `PDFCPU_BIN` | `/usr/local/bin/pdfcpu` | pdfcpu 路径 |
 | `WEB_MAX_UPLOAD_MB` | `500` | 上传大小上限 |
 | `WEB_JOB_RETENTION_DAYS` | `7` | 任务保留天数 |
@@ -224,14 +230,15 @@ WebUI 配置保存在数据目录的 `settings.json`，优先级为 `settings.js
 
 1. Docling（本地）
 2. MinerU（本地）
-3. OpenAI 兼容接口（远程，需开启“允许远程”）
-4. DeepSeek OCR（远程，需开启“允许远程”）
+3. PaddleOCR（本地，文字识别）
+4. OpenAI 兼容接口（远程，需开启“允许远程”）
+5. DeepSeek OCR（远程，需开启“允许远程”）
 
-取第一个可用引擎。开启 `--fallback` 时保留整条可用链，某页在当前引擎重试后仍失败，会换下一个引擎识别该页。
+取第一个可用引擎。开启 `--fallback` 时保留整条可用链，某页在当前引擎重试后仍失败，会换下一个引擎识别该页。`paddleocr-structure` 不参与 `auto`，需要手动指定。
 
 可用性判定：
 
-- Docling / MinerU：引擎虚拟环境里能导入对应包或找到命令行入口
+- Docling / MinerU / PaddleOCR：引擎虚拟环境里能导入对应包或找到命令行入口
 - OpenAI：`base_url`、`model`、`api_key` 都已配置
 - DeepSeek OCR：配置了 `api_key`
 
@@ -244,6 +251,8 @@ WebUI 配置保存在数据目录的 `settings.json`，优先级为 `settings.js
 | 文本层 | 无模型 | 直接复制 PDF 文本 | 电子版 PDF，最快最准 |
 | Docling | 本地 | 版面分析、表格结构还原、RapidOCR 中文识别、插图提取 | 扫描书默认选择，离线可用 |
 | MinerU | 本地 | 版面分析、OCR、表格与公式、插图提取 | 复杂版面、学术文档 |
+| PaddleOCR 文字识别 | 本地 | PP-OCRv5 移动版检测与识别，按行输出并合并段落 | 只需要文字、追求速度 |
+| PaddleOCR 结构解析 | 本地 | PP-StructureV3，版面、标题层级、表格与可选公式 | 需要保留版面结构 |
 | OpenAI 兼容接口 | 远程 | 整页转 Markdown，附插图坐标 | 需要高质量语义排版且接受上传页面图 |
 | DeepSeek OCR | 远程 | 文字识别或富版面识别两种模式 | 已有 DeepSeek 接口、批量识别 |
 
@@ -272,7 +281,7 @@ WebUI 配置保存在数据目录的 `settings.json`，优先级为 `settings.js
 ```text
 backend/
   api/          FastAPI 路由、任务队列、工具任务
-  engines/      Docling、MinerU、OpenAI、DeepSeek OCR 适配
+  engines/      Docling、MinerU、PaddleOCR、OpenAI、DeepSeek OCR 适配
   pdf/          打开、渲染与图像预处理
   postprocess/  页眉页脚、段落、章节切分
   epub/         EPUB3 组装与元数据
@@ -283,12 +292,12 @@ web/            Vue 3 + Vuetify 前端
 tests/          pytest 单元与 API 测试
 conf/           supervisord 配置
 docker/         容器入口脚本
-Dockerfile.base 基础镜像：系统包、pdfcpu、Docling/MinerU venv
+Dockerfile.base 基础镜像：系统包、pdfcpu、Docling/MinerU/PaddleOCR venv
 ```
 
 ## 构建镜像
 
-镜像分两层：`poxenstudio/pdftools_base` 预置系统包、pdfcpu 以及 Docling/MinerU 独立 venv，变化较少；应用镜像只叠加本项目代码和前端资源。
+镜像分两层：`poxenstudio/pdftools_base` 预置系统包、pdfcpu 以及 Docling/MinerU/PaddleOCR 独立 venv，变化较少；应用镜像只叠加本项目代码和前端资源。PaddleOCR 的 venv 只在 amd64 构建时安装。
 
 ```bash
 make build-base      # 构建基础镜像 poxenstudio/pdftools_base（本地架构）

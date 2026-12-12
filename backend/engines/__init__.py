@@ -3,9 +3,18 @@ from backend.engines.deepseek_ocr_engine import DeepSeekOCREngine
 from backend.engines.docling_engine import DoclingEngine
 from backend.engines.mineru_engine import MinerUEngine
 from backend.engines.openai_engine import OpenAIEngine
+from backend.engines.paddleocr_engine import PaddleOCRStructureEngine, PaddleOCRTextEngine
 from backend.errors import EngineUnavailable
 
-SUPPORTED_ENGINES = ("auto", "docling", "mineru", "openai", "deepseek-ocr")
+SUPPORTED_ENGINES = (
+    "auto",
+    "docling",
+    "mineru",
+    "paddleocr",
+    "paddleocr-structure",
+    "openai",
+    "deepseek-ocr",
+)
 REMOTE_ENGINES = frozenset({"openai", "deepseek-ocr"})
 
 
@@ -14,6 +23,10 @@ def create_engine(name: str) -> Engine:
         return DoclingEngine()
     if name == "mineru":
         return MinerUEngine()
+    if name == "paddleocr":
+        return PaddleOCRTextEngine()
+    if name == "paddleocr-structure":
+        return PaddleOCRStructureEngine()
     if name == "openai":
         return OpenAIEngine()
     if name == "deepseek-ocr":
@@ -34,7 +47,7 @@ def build_engine_chain(engine: str, allow_remote: bool, fallback: bool) -> list[
             raise EngineUnavailable(f"引擎 {engine} 不可用或未配置")
         return [primary]
 
-    candidates: list[Engine] = [DoclingEngine(), MinerUEngine()]
+    candidates: list[Engine] = [DoclingEngine(), MinerUEngine(), PaddleOCRTextEngine()]
     if allow_remote:
         candidates.extend([OpenAIEngine(), DeepSeekOCREngine()])
     available = [candidate for candidate in candidates if candidate.is_available()]

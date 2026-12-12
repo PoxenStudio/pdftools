@@ -9,6 +9,7 @@ from backend.api.settings import SettingsManager
 from backend.config import load_runtime_config
 from backend.engines.docling_engine import DoclingEngine
 from backend.engines.mineru_engine import MinerUEngine
+from backend.engines.paddleocr_engine import PaddleOCRStructureEngine, PaddleOCRTextEngine
 from backend.models.manifest import MODELS, installed
 
 
@@ -41,6 +42,8 @@ def engine_availability(settings: SettingsManager) -> dict[str, bool]:
     return {
         "docling": DoclingEngine().is_available(),
         "mineru": MinerUEngine().is_available(),
+        "paddleocr": PaddleOCRTextEngine().is_available(),
+        "paddleocr-structure": PaddleOCRStructureEngine().is_available(),
         "openai": settings.remote_configured("openai"),
         "deepseek-ocr": settings.remote_configured("deepseek-ocr"),
     }
@@ -58,6 +61,11 @@ def models_installed(settings: SettingsManager, engine: str, model_dir: Path | N
 
 def formula_model_installed(model_dir: Path) -> bool:
     entry = next((item for item in MODELS if item.id == "docling-formula"), None)
+    return entry is not None and installed(model_dir, entry)
+
+
+def paddleocr_formula_installed(model_dir: Path) -> bool:
+    entry = next((item for item in MODELS if item.id == "paddleocr-formula"), None)
     return entry is not None and installed(model_dir, entry)
 
 

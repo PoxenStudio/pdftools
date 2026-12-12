@@ -52,11 +52,20 @@ interface SettingsForm {
   cleanup_hour: number
 }
 
-const ENGINE_KEYS: EngineName[] = ['docling', 'mineru', 'openai', 'deepseek-ocr']
+const ENGINE_KEYS: EngineName[] = [
+  'docling',
+  'mineru',
+  'paddleocr',
+  'paddleocr-structure',
+  'openai',
+  'deepseek-ocr',
+]
 
 const ENGINE_NOTES: Record<string, string> = {
   docling: '本地引擎，支持扫描件版面与表格',
   mineru: '本地引擎，适合复杂版面',
+  paddleocr: '本地引擎，只做文字识别，速度快',
+  'paddleocr-structure': '本地引擎，还原版面、表格与标题',
   openai: '远程接口，需要配置地址、模型与 API Key',
   'deepseek-ocr': '远程接口，需要配置 API Key',
 }
@@ -523,7 +532,7 @@ onBeforeUnmount(stopPolling)
         </AppPanel>
       </div>
 
-      <AppPanel title="模型目录" subtitle="Docling 与 MinerU 的模型缓存位置">
+      <AppPanel title="模型目录" subtitle="本地引擎的模型缓存位置">
         <dl class="system__rows">
           <div class="system__row">
             <dt>路径</dt>

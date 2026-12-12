@@ -1,6 +1,13 @@
 export type JobStatus = 'queued' | 'running' | 'canceling' | 'succeeded' | 'partial' | 'failed' | 'canceled'
 
-export type EngineName = 'auto' | 'docling' | 'mineru' | 'openai' | 'deepseek-ocr'
+export type EngineName =
+  | 'auto'
+  | 'docling'
+  | 'mineru'
+  | 'paddleocr'
+  | 'paddleocr-structure'
+  | 'openai'
+  | 'deepseek-ocr'
 
 export type ChapterSplit = 'auto' | 'heading' | 'regex' | 'fixed'
 

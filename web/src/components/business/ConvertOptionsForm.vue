@@ -306,7 +306,7 @@ function onFormula(value: unknown): void {
           />
         </div>
         <p class="convert-form__hint convert-form__full">
-          公式识别默认关闭，开启后需要先下载 Docling 公式模型；关闭时公式区域输出占位符。
+          公式识别默认关闭，Docling 与 PaddleOCR 结构解析可开启，需先下载对应公式模型；关闭时公式区域输出占位符。
         </p>
       </div>
     </div>

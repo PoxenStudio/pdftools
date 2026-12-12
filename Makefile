@@ -35,11 +35,11 @@ wheels-force:
 	rm -f $(PACKAGES_DIR)/*/*.whl $(PACKAGES_DIR)/*/.wheels-complete
 	$(MAKE) wheels
 
-$(PACKAGES_DIR)/arm64/.wheels-complete: requirements-docling.txt requirements-mineru.txt pyproject.toml README.md
+$(PACKAGES_DIR)/arm64/.wheels-complete: requirements-docling.txt requirements-mineru.txt requirements-paddleocr.txt pyproject.toml README.md
 	$(call download_wheels,arm64,linux/arm64)
 	@touch $@
 
-$(PACKAGES_DIR)/amd64/.wheels-complete: requirements-docling.txt requirements-mineru.txt pyproject.toml README.md
+$(PACKAGES_DIR)/amd64/.wheels-complete: requirements-docling.txt requirements-mineru.txt requirements-paddleocr.txt pyproject.toml README.md
 	$(call download_wheels,amd64,linux/amd64)
 	@touch $@
 
@@ -54,6 +54,7 @@ define download_wheels
 		&& pip download --find-links=/wheels --dest /wheels --only-binary=:all: "setuptools>=69" wheel \
 		&& pip download --find-links=/wheels --dest /wheels --only-binary=:all: -r requirements-docling.txt \
 		&& pip download --find-links=/wheels --dest /wheels --only-binary=:all: -r requirements-mineru.txt \
+		&& if [ "$(2)" = "linux/amd64" ]; then pip download --find-links=/wheels --dest /wheels --only-binary=:all: -r requirements-paddleocr.txt; fi \
 		&& pip download --find-links=/wheels --dest /wheels --only-binary=:all: .'
 endef
 

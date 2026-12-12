@@ -1,0 +1,3 @@
+# PaddleOCR 独立 venv（/opt/venv/paddleocr），仅支持 linux/amd64
+paddlepaddle>=3.0,<4
+paddleocr[doc-parser]>=3.8,<4

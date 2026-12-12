@@ -25,7 +25,11 @@ def build_parser() -> argparse.ArgumentParser:
     convert_parser = subparsers.add_parser("convert", help="扫描 PDF 转 EPUB")
     convert_parser.add_argument("input", type=Path)
     convert_parser.add_argument("-o", "--output", type=Path)
-    convert_parser.add_argument("--engine", default="auto", choices=["auto", "docling", "mineru", "openai", "deepseek-ocr"])
+    convert_parser.add_argument(
+        "--engine",
+        default="auto",
+        choices=["auto", "docling", "mineru", "paddleocr", "paddleocr-structure", "openai", "deepseek-ocr"],
+    )
     convert_parser.add_argument("--fallback", action="store_true")
     convert_parser.add_argument("--allow-remote", action="store_true")
     convert_parser.add_argument("--dpi", type=int, default=DEFAULT_DPI)

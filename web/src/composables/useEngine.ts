@@ -11,7 +11,9 @@ const REMOTE_ENGINES: EngineName[] = ['openai', 'deepseek-ocr']
 
 export function engineOptions(capabilities: Capabilities | null): EngineOption[] {
   const engines = capabilities?.engines ?? {}
-  const localReady = Boolean(engines.docling || engines.mineru)
+  const localReady = Boolean(
+    engines.docling || engines.mineru || engines.paddleocr || engines['paddleocr-structure'],
+  )
   return [
     {
       title: '自动选择',
@@ -30,6 +32,18 @@ export function engineOptions(capabilities: Capabilities | null): EngineOption[]
       value: 'mineru',
       hint: engines.mineru ? '已安装' : '未安装',
       disabled: !engines.mineru,
+    },
+    {
+      title: 'PaddleOCR 文字识别',
+      value: 'paddleocr',
+      hint: engines.paddleocr ? '已安装' : '未安装或模型缺失',
+      disabled: !engines.paddleocr,
+    },
+    {
+      title: 'PaddleOCR 结构解析',
+      value: 'paddleocr-structure',
+      hint: engines['paddleocr-structure'] ? '已安装' : '未安装或模型缺失',
+      disabled: !engines['paddleocr-structure'],
     },
     {
       title: 'OpenAI 兼容接口',
@@ -63,7 +77,12 @@ export function engineIssue(
       ? '该接口尚未配置，请先到系统设置填写地址与 API Key'
       : '该引擎未安装或模型缺失，请先到系统页面检查模型目录'
   }
-  const localReady = Boolean(capabilities.engines.docling || capabilities.engines.mineru)
+  const localReady = Boolean(
+    capabilities.engines.docling ||
+      capabilities.engines.mineru ||
+      capabilities.engines.paddleocr ||
+      capabilities.engines['paddleocr-structure'],
+  )
   const remoteEffective = isRemoteEngine(engine) || (engine === 'auto' && !localReady)
   if (remoteEffective && !allowRemote) {
     return '该引擎会把页面图发送到远程接口，请先开启隐私开关'

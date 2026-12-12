@@ -35,6 +35,7 @@ from backend.detect import (
     formula_model_installed,
     local_engine_ready,
     models_installed,
+    paddleocr_formula_installed,
 )
 from backend.pdf.loader import PdfLoader, parse_page_selection
 
@@ -183,7 +184,7 @@ def _validate_options(
             raise ApiError(400, "remote_not_allowed", "该引擎会把页面图发送到远程接口，请先开启隐私开关")
         if not settings.remote_configured(effective):
             raise ApiError(400, "remote_not_configured", f"引擎 {effective} 尚未配置接口")
-    elif effective in {"docling", "mineru"}:
+    elif effective in {"docling", "mineru", "paddleocr", "paddleocr-structure"}:
         if not engine_availability(settings).get(effective, False):
             raise ApiError(400, "engine_not_installed", f"引擎 {effective} 未安装")
         if not models_installed(settings, effective):
@@ -195,7 +196,7 @@ def _validate_options(
     elif effective == "auto":
         needs_ocr = True if source is None else _pdf_needs_ocr(source, options["max_pages"])
         if needs_ocr and not _remote_ocr_ready(options, settings):
-            if not any(local_engine_ready(settings, name) for name in ("docling", "mineru")):
+            if not any(local_engine_ready(settings, name) for name in ("docling", "mineru", "paddleocr")):
                 raise ApiError(
                     400,
                     "no_engine_available",
@@ -203,9 +204,21 @@ def _validate_options(
                     "请先在系统页下载模型，或配置远程 OCR 后再提交任务",
                 )
     if options.get("formula"):
-        if effective not in {"docling", "auto"}:
-            raise ApiError(400, "formula_not_supported", "公式识别只支持 Docling 引擎")
-        if not formula_model_installed(configured_model_dir(settings)):
+        if effective not in {"docling", "auto", "paddleocr-structure"}:
+            raise ApiError(
+                400,
+                "formula_not_supported",
+                "公式识别只支持 Docling 与 PaddleOCR 结构解析引擎",
+            )
+        model_dir = configured_model_dir(settings)
+        if effective == "paddleocr-structure":
+            if not paddleocr_formula_installed(model_dir):
+                raise ApiError(
+                    400,
+                    "formula_model_missing",
+                    "公式识别需要先下载 PaddleOCR 公式识别模型，请先在系统页下载后再提交",
+                )
+        elif not formula_model_installed(model_dir):
             raise ApiError(
                 400,
                 "formula_model_missing",
@@ -621,9 +634,21 @@ class JobManager:
             if max_pages is not None and max_pages < 0:
                 raise ApiError(400, "invalid_max_pages", "只处理前 N 页必须为正整数")
             if updates.get("formula"):
-                if job["engine"] not in {"docling", "auto"}:
-                    raise ApiError(400, "formula_not_supported", "公式识别只支持 Docling 引擎")
-                if not formula_model_installed(configured_model_dir(self.settings)):
+                if job["engine"] not in {"docling", "auto", "paddleocr-structure"}:
+                    raise ApiError(
+                        400,
+                        "formula_not_supported",
+                        "公式识别只支持 Docling 与 PaddleOCR 结构解析引擎",
+                    )
+                model_dir = configured_model_dir(self.settings)
+                if job["engine"] == "paddleocr-structure":
+                    if not paddleocr_formula_installed(model_dir):
+                        raise ApiError(
+                            400,
+                            "formula_model_missing",
+                            "公式识别需要先下载 PaddleOCR 公式识别模型，请先在系统页下载后再重试",
+                        )
+                elif not formula_model_installed(model_dir):
                     raise ApiError(
                         400,
                         "formula_model_missing",

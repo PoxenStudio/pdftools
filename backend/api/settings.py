@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 from backend.api.store import ApiError, SCHEMA_VERSION, DataStore
 from backend.config import DEFAULT_DEFAULT_ENGINE
 
-ENGINES = ("auto", "docling", "mineru", "openai", "deepseek-ocr")
+ENGINES = ("auto", "docling", "mineru", "paddleocr", "paddleocr-structure", "openai", "deepseek-ocr")
 MIRRORS = ("auto", "modelscope", "hf-mirror", "huggingface", "custom")
 PURPOSES = ("text_recognition", "rich_layout_recognition")
 
@@ -244,7 +244,7 @@ class SettingsManager:
         engine = candidate["default_engine"]
         if engine in {"openai", "deepseek-ocr"} and not self._remote_ready(candidate, engine):
             raise ApiError(400, "engine_not_configured", f"默认引擎 {engine} 未完成接口配置")
-        if engine in {"docling", "mineru"} and engine_available is not None and not engine_available(engine):
+        if engine in {"docling", "mineru", "paddleocr", "paddleocr-structure"} and engine_available is not None and not engine_available(engine):
             raise ApiError(400, "engine_not_installed", f"引擎 {engine} 未安装或模型缺失")
 
         try:
