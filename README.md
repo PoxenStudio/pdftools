@@ -1,5 +1,9 @@
 # PDFTools
 
+<p align="center">
+  <img src="docs/logo.png" alt="logo" />
+</p>
+
 把扫描 PDF 转成可读、可搜索的 EPUB3，同时提供一组常用 PDF 工具和内置 WebUI。
 
 ![mainui](docs/main_ui.png)
