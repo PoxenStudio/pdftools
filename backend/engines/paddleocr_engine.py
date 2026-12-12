@@ -126,6 +126,7 @@ class _PaddleOCREngineBase:
 
     @property
     def version(self) -> str:
+        activate_engine_venv(VENV_ENV, VENV_DEFAULT)
         return _package_version()
 
     def is_available(self) -> bool:

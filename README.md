@@ -19,19 +19,9 @@
 
 ## 快速开始
 
-### Docker
+### Docker Compose
 
-```bash
-make build-base      # 首次构建基础镜像 poxenstudio/pdftools_base
-make docker-local    # 基于本地基础镜像构建应用镜像
-
-mkdir -p data
-docker run -d --name pdftools -p 8080:80 \
-  -v "$PWD/data:/data" \
-  poxenstudio/pdftools:latest
-```
-
-也可以保存为 `compose.yaml`，用 Compose 启动：
+仓库根目录的 `docker-compose.yml`：
 
 ```yaml
 services:
@@ -48,7 +38,55 @@ services:
 docker compose up -d
 ```
 
-容器内服务监听 80 端口，启动后打开 http://127.0.0.1 。任务和产物、日志、模型统一保存在 `/data` 下：日志在 `/data/logs`，模型在 `/data/models`；`/data` 需要可写才能自动下载模型。镜像内已经预装 Docling、MinerU、pdfcpu 和前端资源。
+启动后打开 http://127.0.0.1:8080 。任务、日志、模型都保存在 `./data` 下。
+
+### 本地脚本
+
+先准备 Python 依赖和前端资源：
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+make web
+```
+
+用 `run.sh` 在后台启动，`stop.sh` 停止，`cli.sh` 执行 CLI 命令：
+
+```bash
+./run.sh                          # 默认 8080 端口，数据目录 ./data
+./run.sh --port 9000
+./run.sh --data-dir ./workspace
+
+./stop.sh
+
+./cli.sh models list
+./cli.sh convert book.pdf -o book.epub --engine mineru
+```
+
+`run.sh` 的 pid 和启动输出放在 `.run/` 下，服务日志仍在 `<data-dir>/logs/server.log`。脚本优先使用 `.venv/bin/python`，也可以用 `PYTHON` 指定解释器；检测到 `.venvs/paddleocr` 时会自动设置 `PADDLEOCR_VENV`，并把 `OCR_MODEL_DIR` 指向 `<data-dir>/models`。
+
+## 构建与运行
+
+### Docker
+
+```bash
+make build-base      # 首次构建基础镜像 poxenstudio/pdftools_base
+make docker-local    # 基于本地基础镜像构建应用镜像
+
+mkdir -p data
+docker run -d --name pdftools -p 8080:80 \
+  -v "$PWD/data:/data" \
+  poxenstudio/pdftools:latest
+```
+
+也可以用仓库根目录的 `docker-compose.yml` 启动：
+
+```bash
+docker compose up -d
+```
+
+容器内服务监听 80 端口，compose 映射到宿主机 8080，启动后打开 http://127.0.0.1:8080 。任务和产物、日志、模型统一保存在 `/data` 下：日志在 `/data/logs`，模型在 `/data/models`；`/data` 需要可写才能自动下载模型。镜像内已经预装 Docling、MinerU、pdfcpu 和前端资源。
 
 也可以在容器里直接跑命令：
 
@@ -70,7 +108,23 @@ make web
 python -m backend serve --host 127.0.0.1 --port 8080 --data-dir ./data
 ```
 
-本地转换需要 Docling 或 MinerU 及其模型。推荐直接使用 Docker 镜像；如需本地安装，可分别创建独立 venv：
+也可以直接用 `make serve` 构建前端并启动服务：
+
+```bash
+make serve
+```
+
+本机装了 PaddleOCR 时，需要把 venv 和模型目录传给 make，否则默认会去找容器内的 `/opt/venv/paddleocr` 和 `/models`：
+
+```bash
+PADDLEOCR_VENV="$PWD/.venvs/paddleocr" \
+OCR_MODEL_DIR="$PWD/data/models" \
+make serve
+```
+
+模型在 `./data/models` 下时，系统页会按该目录显示各模型的安装状态。
+
+本地转换需要 Docling、MinerU 或 PaddleOCR 及其模型。推荐直接使用 Docker 镜像；如需本地安装，可分别创建独立 venv：
 
 ```bash
 python3.12 -m venv /opt/venv/docling
@@ -79,11 +133,11 @@ python3.12 -m venv /opt/venv/docling
 python3.12 -m venv /opt/venv/mineru
 /opt/venv/mineru/bin/pip install -r requirements-mineru.txt
 
-python3.12 -m venv /opt/venv/paddleocr
-/opt/venv/paddleocr/bin/pip install -r requirements-paddleocr.txt
+python3.12 -m venv .venvs/paddleocr
+.venvs/paddleocr/bin/pip install -r requirements-paddleocr.txt
 ```
 
-代码默认从 `/opt/venv/docling`、`/opt/venv/mineru`、`/opt/venv/paddleocr` 加载引擎，可用 `DOCLING_VENV`、`MINERU_VENV`、`PADDLEOCR_VENV` 指向其他路径。pdfcpu 可以放到 `/usr/local/bin/pdfcpu`，或用 `PDFCPU_BIN` 指定。
+代码默认从 `/opt/venv/docling`、`/opt/venv/mineru`、`/opt/venv/paddleocr` 加载引擎。venv 放在其他位置时，用 `DOCLING_VENV`、`MINERU_VENV`、`PADDLEOCR_VENV` 指向，例如上面把 PaddleOCR 建在 `.venvs/paddleocr`。pdfcpu 可以放到 `/usr/local/bin/pdfcpu`，或用 `PDFCPU_BIN` 指定。
 
 `paddlepaddle` 只提供 Linux x86_64 与 macOS arm64 轮子，因此 PaddleOCR 引擎只在 amd64 镜像中安装；arm64 容器内该引擎显示为不可用。
 
