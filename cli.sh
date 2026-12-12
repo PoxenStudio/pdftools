@@ -4,12 +4,24 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
 
-if [[ -n "${PYTHON:-}" ]]; then
-  PYTHON_BIN="$PYTHON"
-elif [[ -x "$ROOT/.venv/bin/python" ]]; then
-  PYTHON_BIN="$ROOT/.venv/bin/python"
-else
-  PYTHON_BIN="python3"
+pick_python() {
+  local candidates=()
+  [[ -n "${PYTHON:-}" ]] && candidates+=("$PYTHON")
+  [[ -x "$ROOT/.venv/bin/python" ]] && candidates+=("$ROOT/.venv/bin/python")
+  candidates+=("python3" "python")
+  local candidate
+  for candidate in "${candidates[@]}"; do
+    if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c "import backend.cli" >/dev/null 2>&1; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+if ! PYTHON_BIN="$(pick_python)"; then
+  echo "未找到已安装项目依赖的 Python，请先 pip install -e \".[dev]\"，或用 PYTHON 指定解释器" >&2
+  exit 1
 fi
 
 if [[ -z "${PADDLEOCR_VENV:-}" && -x "$ROOT/.venvs/paddleocr/bin/python" ]]; then
