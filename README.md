@@ -46,7 +46,7 @@ docker compose up -d
 
 ### 本地脚本
 
-先准备 Python 依赖和前端资源：
+将代码下载后也可以在本地直接运行。先准备 Python 依赖和前端资源：
 
 ```bash
 python3.12 -m venv .venv
